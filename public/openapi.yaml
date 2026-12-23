@@ -1,0 +1,2588 @@
+openapi: 3.1.0
+info:
+  title: ESIray API
+  version: 0.1.0
+  description: |
+    ESIray is email infrastructure, AI, and automation — one platform with a
+    dashboard for everyone and a REST API for developers. It routes email
+    through the providers you connect (Resend, Brevo, SMTP2GO, Amazon SES,
+    Postmark, Mailgun, SendGrid, Mailjet, SparkPost, Mandrill) using ordered
+    routing rules, with automatic failover, usage tracking, and delivery
+    tracking.
+
+    This reference documents the public API: immediate sending, one-time
+    scheduling, and AI draft generation. Recurring schedules and AI-assisted
+    automation run in the dashboard only and are not exposed here.
+
+    ## Authentication
+
+    All requests to `/api/v1/*` require an API key passed via the `Authorization` header:
+
+    ```
+    Authorization: Bearer sk_live_xxxxxxxxxxxxxxxx
+    ```
+
+    API keys can be created and managed from the ESIray dashboard.
+    A key carries explicit scopes: `send` (immediate email), `ai:draft`
+    (AI-assisted drafts), `schedules:read` (list/retrieve scheduled email) and
+    `schedules:write` (create/cancel scheduled email). Keys created before
+    scopes were introduced keep working with `send`, and a key created without
+    a scope selection receives `send`.
+
+    ## Rate Limits
+
+    Rate limiting is D1-backed (fixed window, survives Worker isolates):
+    100 requests per minute per API key.
+    Over-limit requests receive `429 Too Many Requests` with `Retry-After`,
+    `X-RateLimit-Limit`, and `X-RateLimit-Remaining` headers.
+
+    ## Idempotency
+
+    The `/api/v1/send` endpoint supports idempotent requests. Pass an `idempotency_key`
+    in the request body to prevent duplicate email sends.
+
+    `POST /api/v1/schedules` is also idempotent. Replaying the same
+    `idempotency_key` with the same payload returns the original schedule with
+    HTTP `200` and `retry: true`; reusing the key with a different payload
+    returns `409 CONFLICT`. `POST /api/v1/schedules/{id}/cancel` is naturally
+    idempotent in effect but returns `400` once the schedule is no longer in
+    the `scheduled` state.
+
+    ## AI drafts
+
+    `POST /api/v1/ai/drafts` returns draft text only. It never sends or stores
+    an email, and an explicit API request counts as the confirmation required
+    by an organization in `ask` mode. The selected profile, context fields and
+    attachment ids must belong to the authenticated organization; an
+    organization in `allow` mode must also have allowlisted the profile.
+
+    AI-assisted scheduled automation is deliberately **not** exposed publicly:
+    its per-occurrence approval workflow, run history and automatic-send
+    authorization remain dashboard-only until they are verified end to end.
+
+    ## Scheduling semantics
+
+    The public scheduling API exposes **one-time** schedules stored in
+    `email_messages`. Recurring schedules and AI-assisted automated occurrences
+    remain dashboard-only and are not returned by these endpoints. All times
+    are absolute instants in UTC; `scheduled_at` must carry an explicit UTC or
+    numeric offset. The API rejects timestamps less than 60 seconds in the
+    future and timestamps beyond the organization's plan horizon, and returns
+    `402 PLAN_LIMIT_REACHED` when the pending-schedule cap or horizon is
+    exceeded. A newly accepted schedule is reported as `scheduled`, never
+    `delivered`. The jobs cron hands it to the normal send engine at the
+    scheduled instant, with the usual provider routing, failover, usage
+    accounting and delivery tracking. Cancellation only applies while the
+    status is `scheduled` and cannot override a send already claimed by the
+    engine.
+
+    There is intentionally no `PATCH /api/v1/schedules/{id}`: the current
+    scheduling model has no safely editable one-time state, so a schedule is
+    cancelled and recreated instead.
+
+  contact:
+    name: ESIray Support
+  license:
+    name: GNU Affero General Public License v3.0 only (AGPL-3.0-only)
+    identifier: AGPL-3.0-only
+
+servers:
+  - url: /
+    description: >
+      The ESIray deployment serving this document. The relative URL resolves against
+      the origin that serves the spec (localhost in development, the production domain
+      in staging and production), so the spec never carries a stale origin.
+
+paths:
+  /api/v1/send:
+    post:
+      operationId: sendEmail
+      summary: Send an email
+      description: |
+        Sends an email through ESIray's multi-provider routing engine.
+        The email is routed to the best available provider with automatic failover.
+
+        **Required fields:** `from`, `to`, `subject`, and at least one of `html` or `text`.
+
+        **Unknown fields are rejected** with `400 VALIDATION_ERROR` so a typo
+        (`replyTo` instead of `reply_to`) can never silently drop a value.
+
+        **Idempotency:** Pass `idempotency_key` to prevent duplicate sends with
+        the same content. Repeating a key with the same payload replays the
+        stored outcome (`retry: true`); repeating it with a *different* payload
+        returns `409 IDEMPOTENCY_KEY_REUSED` and sends nothing.
+
+        **Suppressed recipients:** Recipients on the organization's suppression
+        list are skipped, not failed. The message is delivered to the remaining
+        recipients and the skipped addresses are returned in
+        `skipped_recipients`. If every recipient is suppressed, the send fails
+        with `all_providers_failed`.
+
+        **Size limits:** Maximum request body size is 1MB. Maximum 50 recipients.
+      tags:
+        - Email
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendEmailRequest'
+            examples:
+              sendHtmlEmail:
+                summary: Send an HTML email
+                value:
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Hello from ESIray
+                  html: '<h1>Welcome!</h1><p>This is a test email.</p>'
+                  tag: welcome
+              sendTextEmail:
+                summary: Send a plain text email
+                value:
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Hello from ESIray
+                  text: Welcome! This is a test email.
+              sendWithMetadata:
+                summary: Send with metadata and reply-to
+                value:
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                    - another@example.com
+                  subject: Campaign Email
+                  html: '<h1>Special Offer</h1>'
+                  reply_to: support@example.com
+                  tag: campaign-2024
+                  idempotency_key: campaign-2024-welcome-001
+                  metadata:
+                    campaign: onboarding
+                    source: website
+      responses:
+        '200':
+          description: Email send result (delivered, final failure status with diagnostics, or pending_reconciliation when a provider outcome is unknown)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendEmailResponse'
+              examples:
+                delivered:
+                  summary: Email delivered
+                  value:
+                    id: msg_a1b2c3d4e5f6
+                    status: delivered
+                    provider: resend
+                    provider_message_id: abc123xyz
+                    cost_usd: "0.000400"
+                    latency_ms: 245
+                    retry: false
+                allProvidersFailed:
+                  summary: All providers failed (diagnostics included)
+                  value:
+                    id: msg_a1b2c3d4e5f6
+                    status: all_providers_failed
+                    provider: null
+                    provider_message_id: null
+                    cost_usd: null
+                    latency_ms: 712
+                    error: 'All providers failed — resend (Resend Prod): application_error — HTTP 401: Unauthenticated'
+                    failures:
+                      - provider: resend
+                        provider_id: ep_9f2a1b
+                        provider_name: Resend Prod
+                        error_code: application_error
+                        error_message: 'HTTP 401: Unauthenticated'
+                    retry: false
+                pendingReconciliation:
+                  summary: Provider outcome unknown (timed out after possible acceptance — no failover attempted)
+                  value:
+                    id: msg_a1b2c3d4e5f6
+                    status: pending_reconciliation
+                    provider: null
+                    provider_message_id: null
+                    cost_usd: "0.000400"
+                    latency_ms: 10240
+                    error: 'Send outcome unknown — resend (Resend Prod): TIMEOUT — Request to Resend timed out after 10 seconds. The provider result could not be confirmed, so remaining providers were not attempted to avoid a possible duplicate delivery.'
+                    failures:
+                      - provider: resend
+                        provider_id: ep_9f2a1b
+                        provider_name: Resend Prod
+                        error_code: TIMEOUT
+                        error_message: 'Request to Resend timed out after 10 seconds'
+                    retry: false
+                idempotentRetry:
+                  summary: Idempotent retry — the stored outcome is replayed, never re-processed
+                  value:
+                    id: msg_a1b2c3d4e5f6
+                    status: delivered
+                    provider: resend
+                    provider_message_id: abc123xyz
+                    cost_usd: "0.000400"
+                    latency_ms: 245
+                    retry: true
+                suppressedRecipientSkipped:
+                  summary: One recipient was suppressed — the rest were delivered
+                  value:
+                    id: msg_a1b2c3d4e5f6
+                    status: delivered
+                    provider: resend
+                    provider_message_id: abc123xyz
+                    cost_usd: "0.000400"
+                    latency_ms: 245
+                    skipped_recipients:
+                      - suppressed@example.com
+                    retry: false
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidJson:
+                  summary: Invalid JSON body
+                  value:
+                    error: Invalid JSON body
+                missingFrom:
+                  summary: Missing from field
+                  value:
+                    error: "Missing or invalid 'from' field"
+                missingTo:
+                  summary: Missing to field
+                  value:
+                    error: "Missing or invalid 'to' field (must be non-empty array)"
+                missingSubject:
+                  summary: Missing subject field
+                  value:
+                    error: "Missing or invalid 'subject' field"
+                missingBody:
+                  summary: Missing html or text body
+                  value:
+                    error: "Either 'html' or 'text' body is required"
+                tooManyRecipients:
+                  summary: Too many recipients
+                  value:
+                    error: Too many recipients (max 50)
+        '401':
+          description: Authentication failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid or revoked API key
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: 'API key missing required scope: "send"'
+        '409':
+          description: The idempotency key was already used with a different request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: This idempotency_key was already used with a different request payload. Use a new key.
+                code: IDEMPOTENCY_KEY_REUSED
+        '413':
+          description: Request body too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Message body too large (max 1MB)
+        '429':
+          description: Rate limit exceeded (100 requests per minute per API key)
+          headers:
+            Retry-After:
+              description: Seconds until the rate-limit window resets
+              schema:
+                type: integer
+            X-RateLimit-Limit:
+              description: Requests allowed per window
+              schema:
+                type: integer
+            X-RateLimit-Remaining:
+              description: Requests remaining in the current window
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: 'Rate limit exceeded (100 requests per minute)'
+                code: RATE_LIMITED
+                retry_after_seconds: 42
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Internal server error
+
+  /api/v1/ai/drafts:
+    post:
+      operationId: generateAiDraft
+      summary: Generate an AI-assisted email draft
+      description: |
+        Generates a subject and plain-text body from an organization-owned
+        recipient profile and explicitly selected context fields.
+
+        **Draft only.** This endpoint never sends, queues or persists an email.
+        Applying the result and sending remains a separate, explicit operation.
+
+        **Required scope:** `ai:draft`.
+
+        **Organization policy.** AI must be enabled in Settings. In `ask` mode
+        an explicit API request is treated as the required confirmation. In
+        `allow` mode the selected profile must be on the organization's
+        allowlist. The profile, its attachments and its context are always
+        resolved inside the authenticated organization.
+
+        **Input limits.** `profile_id` is required; `mode` is `compose` or
+        `improve`; at least one and at most four unique `context_fields` are
+        required; `instruction` is at most 2,000 characters; `existing_subject`
+        and `existing_body` are accepted only in `improve` mode (500 / 20,000
+        characters); at most four `attachment_ids` are accepted per request.
+
+        **Quotas and billing.** The same per-organization daily plan quota,
+        five-second spacing and provider failover policy as the dashboard
+        apply. The built-in provider is operator-funded and additionally
+        bounded by a global daily cap; a personal provider key is billed by
+        that provider to the organization's own account. Generated drafts and
+        prompts are never stored; the audit event contains metadata only.
+      tags:
+        - AI
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiDraftRequest'
+            examples:
+              compose:
+                summary: Compose a new draft
+                value:
+                  profile_id: rp_01hv8t3p9r2q4x7y9z
+                  mode: compose
+                  context_fields:
+                    - purpose
+                    - tone
+                  instruction: Write a concise welcome email for a new customer.
+              improve:
+                summary: Improve an existing draft
+                value:
+                  profile_id: rp_01hv8t3p9r2q4x7y9z
+                  mode: improve
+                  context_fields:
+                    - preferences
+                    - instructions
+                  instruction: Make it warmer without adding new claims.
+                  existing_subject: Welcome aboard
+                  existing_body: Thanks for signing up. Your account is ready.
+              withAttachments:
+                summary: Compose with organization-owned profile images
+                value:
+                  profile_id: rp_01hv8t3p9r2q4x7y9z
+                  mode: compose
+                  context_fields:
+                    - purpose
+                  attachment_ids:
+                    - att_01hv8t3p9r2q4x7y9z
+      responses:
+        '200':
+          description: Generated draft and non-sensitive provider metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDraftResponse'
+              example:
+                draft:
+                  subject: Welcome to Acme
+                  body: Hi there,\n\nThanks for joining Acme. Your account is ready to use.\n\n— The Acme team
+                provider: builtin
+                provider_display_name: ESIray built-in
+                model: '@cf/meta/llama-3.1-8b-instruct-fp8-fast'
+                fallback_used: false
+                attachment_count: 0
+        '400':
+          description: Invalid JSON, unsupported field, invalid mode/context field, invalid input length, or a provider-rejected request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unsupportedField:
+                  summary: Mass-assignment attempt rejected
+                  value:
+                    error: 'Unsupported field: is_test'
+                    code: VALIDATION_ERROR
+                invalidMode:
+                  summary: Unsupported generation mode
+                  value:
+                    error: "'mode' must be either 'compose' or 'improve'"
+                    code: VALIDATION_ERROR
+                invalidContext:
+                  summary: Unknown profile context field
+                  value:
+                    error: Unknown profile field selected
+                    code: VALIDATION_ERROR
+                duplicateContextField:
+                  summary: The contract requires unique context fields
+                  value:
+                    error: "'context_fields' must not contain duplicate entries"
+                    code: VALIDATION_ERROR
+                providerRejectedRequest:
+                  summary: The AI provider rejected the request as invalid
+                  value:
+                    error: The AI provider rejected the request
+                    code: AI_PROVIDER_INVALID_REQUEST
+        '401':
+          description: Missing, invalid, or revoked API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid or revoked API key
+                code: AUTHENTICATION_ERROR
+        '402':
+          description: The AI provider reported insufficient provider-side credit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: The provider account has insufficient credit
+                code: AI_PROVIDER_INSUFFICIENT_QUOTA
+        '403':
+          description: Missing scope, AI disabled for the organization, or profile not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                missingScope:
+                  summary: Key lacks ai:draft
+                  value:
+                    error: 'API key missing required scope: "ai:draft"'
+                    code: FORBIDDEN
+                disabled:
+                  summary: Organization has not enabled AI
+                  value:
+                    error: AI assistance is disabled for this organization. Enable it in settings first.
+                    code: AI_DISABLED
+                profileNotAllowed:
+                  summary: Profile is not on the allowlist
+                  value:
+                    error: AI is not allowed for this recipient profile
+                    code: AI_PROFILE_NOT_ALLOWED
+                providerPermissionDenied:
+                  summary: The AI provider denied access to the request
+                  value:
+                    error: The AI provider denied access to this request
+                    code: AI_PROVIDER_PERMISSION_DENIED
+        '404':
+          description: Profile or attachment not found in the authenticated organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Profile not found
+                code: NOT_FOUND
+        '413':
+          description: Request body exceeds 1 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Request body too large (max 1MB)
+                code: PAYLOAD_TOO_LARGE
+        '422':
+          description: A selected provider requires a personal API key that is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: The selected AI provider requires a personal API key
+                code: AI_PERSONAL_KEY_MISSING
+        '429':
+          description: >-
+            API rate limit, AI quota/spacing limit, or provider rate limit
+            exceeded. The `Retry-After` and `X-RateLimit-*` headers are only
+            present on the API rate-limit response; the AI quota, spacing and
+            provider rate-limit responses carry the error body alone.
+          headers:
+            Retry-After:
+              description: Seconds until the rate-limit window resets (API rate limit only)
+              schema:
+                type: integer
+            X-RateLimit-Limit:
+              description: Requests allowed per window (API rate limit only)
+              schema:
+                type: integer
+            X-RateLimit-Remaining:
+              description: Requests remaining in the current window (API rate limit only)
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                apiRateLimit:
+                  summary: 100-request-per-minute API key limit
+                  value:
+                    error: Rate limit exceeded (100 requests per minute)
+                    code: RATE_LIMITED
+                    retry_after_seconds: 42
+                planQuota:
+                  summary: Daily plan AI allowance exhausted
+                  value:
+                    error: Your daily AI allowance is used up — try again tomorrow
+                    code: AI_QUOTA_EXCEEDED
+                spacing:
+                  summary: A generation ran less than five seconds ago
+                  value:
+                    error: Another AI generation is in progress — wait a moment and try again
+                    code: AI_TOO_FREQUENT
+                providerRateLimit:
+                  summary: The AI provider rate-limited the request
+                  value:
+                    error: The AI provider is rate limiting requests — try again shortly
+                    code: AI_PROVIDER_RATE_LIMITED
+        '502':
+          description: >-
+            AI provider authentication, network, malformed output, or unexpected
+            failure (`AI_PROVIDER_ERROR`, `AI_PROVIDER_AUTH_FAILED`,
+            `AI_PROVIDER_NETWORK`, `AI_PROVIDER_MALFORMED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: The AI provider failed
+                code: AI_PROVIDER_ERROR
+        '503':
+          description: AI provider unavailable/overloaded, built-in kill switch on, or attachment storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unavailable:
+                  summary: Provider unavailable
+                  value:
+                    error: The AI provider is temporarily unavailable
+                    code: AI_PROVIDER_UNAVAILABLE
+                killSwitch:
+                  summary: Built-in provider disabled app-wide
+                  value:
+                    error: Built-in AI is temporarily disabled
+                    code: AI_UNAVAILABLE
+                storage:
+                  summary: Deployment has no attachment object store
+                  value:
+                    error: Attachment storage is not available in this deployment.
+                    code: STORAGE_UNAVAILABLE
+        '504':
+          description: AI provider request timed out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: The AI provider request timed out
+                code: AI_PROVIDER_TIMEOUT
+
+  /api/v1/schedules:
+    post:
+      operationId: createScheduledEmail
+      summary: Create a one-time scheduled email
+      description: |
+        Creates one explicit one-time email to be delivered at `scheduled_at`
+        through the normal send engine.
+
+        **Required scope:** `schedules:write`.
+
+        **Required fields:** `from`, `to`, `subject`, at least one of `html` or
+        `text`, and `scheduled_at`. A maximum of 50 recipients is accepted.
+        `provider_id`, when present, must identify an enabled provider owned by
+        the same organization; otherwise the normal routing rules select
+        providers at delivery time.
+
+        **Time rules.** `scheduled_at` must be an ISO 8601 instant with an
+        explicit offset (for example `2026-11-20T14:30:00.000Z`); zone-less
+        timestamps are rejected. It must be at least 60 seconds in the future
+        and within the plan's schedule horizon (Free 14 days, Starter 60, Pro
+        180, Enterprise 365). A schedule consumes the same monthly send quota
+        as an immediate send when it is actually delivered.
+
+        **Idempotency.** Replaying the same `idempotency_key` with an identical
+        payload returns `200` and `retry: true` instead of creating a second
+        schedule. Reusing the key with a different payload returns `409`.
+
+        **Plan cap.** Creating a schedule is rejected with `402` when the
+        organization already has the maximum number of pending scheduled
+        messages (Free 10, Starter 100, Pro 1000, Enterprise 5000).
+
+        **Response status.** A newly created schedule always reports
+        `status: "scheduled"`. It is never reported as delivered merely because
+        it was accepted. Recurring schedules and AI automation are not
+        available through this endpoint.
+      tags:
+        - Schedules
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleRequest'
+            examples:
+              html:
+                summary: Schedule an HTML email
+                value:
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Your invoice is ready
+                  html: '<p>Your invoice is attached to your account.</p>'
+                  scheduled_at: '2026-11-20T14:30:00.000Z'
+                  idempotency_key: invoice-42-reminder
+              textWithProvider:
+                summary: Schedule a text email through a pinned provider
+                value:
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Maintenance reminder
+                  text: Scheduled maintenance starts at 02:00 UTC.
+                  reply_to: support@example.com
+                  tag: maintenance
+                  provider_id: ep_01hv8t3p9r2q4x7y9z
+                  scheduled_at: '2026-11-21T09:00:00+01:00'
+      responses:
+        '201':
+          description: Schedule created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleMutationResponse'
+              example:
+                schedule:
+                  id: msg_01hv8t3p9r2q4x7y9z
+                  status: scheduled
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Your invoice is ready
+                  html: '<p>Your invoice is attached to your account.</p>'
+                  text: null
+                  reply_to: null
+                  tag: null
+                  scheduled_at: '2026-11-20T14:30:00.000Z'
+                  provider_id: null
+                  final_provider_id: null
+                  attempt_count: 0
+                  cost_usd: null
+                  idempotency_key: invoice-42-reminder
+                  created_at: '2026-11-19T12:00:00.000Z'
+                  completed_at: null
+                retry: false
+        '200':
+          description: Idempotent replay — the original schedule is returned and nothing is created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleMutationResponse'
+              example:
+                schedule:
+                  id: msg_01hv8t3p9r2q4x7y9z
+                  status: scheduled
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Your invoice is ready
+                  html: '<p>Your invoice is attached to your account.</p>'
+                  text: null
+                  reply_to: null
+                  tag: null
+                  scheduled_at: '2026-11-20T14:30:00.000Z'
+                  provider_id: null
+                  final_provider_id: null
+                  attempt_count: 0
+                  cost_usd: null
+                  idempotency_key: invoice-42-reminder
+                  created_at: '2026-11-19T12:00:00.000Z'
+                  completed_at: null
+                retry: true
+        '400':
+          description: Invalid JSON, unsupported field, invalid address, missing body/subject, or invalid timestamp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unsupportedField:
+                  summary: Recurring options are not exposed publicly
+                  value:
+                    error: 'Unsupported field: recurring'
+                    code: VALIDATION_ERROR
+                invalidTimestamp:
+                  summary: Timestamp without an explicit offset
+                  value:
+                    error: scheduledAt must be an ISO 8601 instant with a timezone offset (for example 2026-11-05T14:30:00.000Z)
+                    code: VALIDATION_ERROR
+                disabledProvider:
+                  summary: Provider pin is disabled
+                  value:
+                    error: The selected provider is disabled — enable it or continue without a provider override
+                    code: VALIDATION_ERROR
+        '401':
+          description: Missing, invalid, or revoked API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid or revoked API key
+                code: AUTHENTICATION_ERROR
+        '402':
+          description: Pending-schedule cap or schedule horizon exceeded (or timestamp less than 60 seconds ahead)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                pendingCap:
+                  summary: Pending schedule cap
+                  value:
+                    error: Your plan allows up to 10 pending scheduled emails. Upgrade to schedule more.
+                    code: PLAN_LIMIT_REACHED
+                horizon:
+                  summary: Schedule horizon exceeded
+                  value:
+                    error: Your plan allows scheduling up to 14 days in advance. The requested date exceeds this limit.
+                    code: PLAN_LIMIT_REACHED
+                tooSoon:
+                  summary: Less than 60 seconds in the future
+                  value:
+                    error: Scheduled time must be at least 60 seconds in the future.
+                    code: PLAN_LIMIT_REACHED
+        '403':
+          description: API key lacks schedules:write
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: 'API key missing required scope: "schedules:write"'
+                code: FORBIDDEN
+        '404':
+          description: Pinned provider does not exist in the authenticated organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Email provider not found
+                code: NOT_FOUND
+        '409':
+          description: Idempotency key already used with a different payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: The idempotency key was already used for a different scheduled email
+                code: CONFLICT
+        '413':
+          description: Request body exceeds 1 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Request body too large (max 1MB)
+                code: PAYLOAD_TOO_LARGE
+        '429':
+          description: API rate limit exceeded
+          headers:
+            Retry-After:
+              description: Seconds until the rate-limit window resets
+              schema:
+                type: integer
+            X-RateLimit-Limit:
+              description: Requests allowed per window
+              schema:
+                type: integer
+            X-RateLimit-Remaining:
+              description: Requests remaining in the current window
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Rate limit exceeded (100 requests per minute)
+                code: RATE_LIMITED
+                retry_after_seconds: 42
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Internal server error
+                code: INTERNAL_ERROR
+    get:
+      operationId: listScheduledEmails
+      summary: List one-time scheduled emails
+      description: |
+        Lists one-time schedules owned by the authenticated organization,
+        ordered by `scheduled_at` ascending and then by id. Recurring-schedule
+        occurrences (messages created by a recurring schedule) are deliberately
+        excluded.
+
+        **Required scope:** `schedules:read`.
+      tags:
+        - Schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema:
+            $ref: '#/components/schemas/MessageStatus'
+          description: Filter by message status (for example scheduled, delivered, failed, cancelled)
+        - in: query
+          name: scheduled_after
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Inclusive lower bound for `scheduled_at` (explicit offset required)
+          example: '2026-11-19T00:00:00.000Z'
+        - in: query
+          name: scheduled_before
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Inclusive upper bound for `scheduled_at` (explicit offset required)
+          example: '2026-12-01T00:00:00.000Z'
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Page size
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+          description: Number of matching schedules to skip
+      responses:
+        '200':
+          description: A page of one-time schedules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleListResponse'
+              example:
+                schedules:
+                  - id: msg_01hv8t3p9r2q4x7y9z
+                    status: scheduled
+                    from: sender@example.com
+                    to:
+                      - recipient@example.com
+                    subject: Your invoice is ready
+                    html: '<p>Your invoice is attached to your account.</p>'
+                    text: null
+                    reply_to: null
+                    tag: null
+                    scheduled_at: '2026-11-20T14:30:00.000Z'
+                    provider_id: null
+                    final_provider_id: null
+                    attempt_count: 0
+                    cost_usd: null
+                    idempotency_key: invoice-42-reminder
+                    created_at: '2026-11-19T12:00:00.000Z'
+                    completed_at: null
+                pagination:
+                  limit: 50
+                  offset: 0
+                  count: 1
+                  hasMore: false
+        '400':
+          description: Unsupported status filter, invalid timestamp bound, or invalid pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "'limit' must be an integer between 1 and 100"
+                code: VALIDATION_ERROR
+        '401':
+          description: Missing, invalid, or revoked API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid or revoked API key
+                code: AUTHENTICATION_ERROR
+        '403':
+          description: API key lacks schedules:read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: 'API key missing required scope: "schedules:read"'
+                code: FORBIDDEN
+        '429':
+          description: API rate limit exceeded
+          headers:
+            Retry-After:
+              description: Seconds until the rate-limit window resets
+              schema:
+                type: integer
+            X-RateLimit-Limit:
+              description: Requests allowed per window
+              schema:
+                type: integer
+            X-RateLimit-Remaining:
+              description: Requests remaining in the current window
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Rate limit exceeded (100 requests per minute)
+                code: RATE_LIMITED
+                retry_after_seconds: 42
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Internal server error
+                code: INTERNAL_ERROR
+
+  /api/v1/schedules/{id}:
+    get:
+      operationId: getScheduledEmail
+      summary: Retrieve a one-time scheduled email
+      description: |
+        Returns one one-time schedule owned by the authenticated organization.
+        Another organization's id returns `404`; recurring-schedule occurrences
+        are not part of the public scheduling surface.
+
+        **Required scope:** `schedules:read`.
+      tags:
+        - Schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '200':
+          description: The schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+              example:
+                schedule:
+                  id: msg_01hv8t3p9r2q4x7y9z
+                  status: scheduled
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Your invoice is ready
+                  html: '<p>Your invoice is attached to your account.</p>'
+                  text: null
+                  reply_to: null
+                  tag: null
+                  scheduled_at: '2026-11-20T14:30:00.000Z'
+                  provider_id: null
+                  final_provider_id: null
+                  attempt_count: 0
+                  cost_usd: null
+                  idempotency_key: invoice-42-reminder
+                  created_at: '2026-11-19T12:00:00.000Z'
+                  completed_at: null
+        '400':
+          description: Invalid schedule id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid schedule id
+                code: VALIDATION_ERROR
+        '401':
+          description: Missing, invalid, or revoked API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid or revoked API key
+                code: AUTHENTICATION_ERROR
+        '403':
+          description: API key lacks schedules:read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: 'API key missing required scope: "schedules:read"'
+                code: FORBIDDEN
+        '404':
+          description: Schedule not found in the authenticated organization (or not a one-time schedule)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Scheduled email not found
+                code: NOT_FOUND
+        '429':
+          description: API rate limit exceeded
+          headers:
+            Retry-After:
+              description: Seconds until the rate-limit window resets
+              schema:
+                type: integer
+            X-RateLimit-Limit:
+              description: Requests allowed per window
+              schema:
+                type: integer
+            X-RateLimit-Remaining:
+              description: Requests remaining in the current window
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Rate limit exceeded (100 requests per minute)
+                code: RATE_LIMITED
+                retry_after_seconds: 42
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Internal server error
+                code: INTERNAL_ERROR
+
+  /api/v1/schedules/{id}/cancel:
+    post:
+      operationId: cancelScheduledEmail
+      summary: Cancel a one-time scheduled email
+      description: |
+        Atomically transitions a one-time schedule from `scheduled` to
+        `cancelled`. The conditional update cannot override a send already
+        claimed by the engine.
+
+        **Required scope:** `schedules:write`.
+
+        A schedule that has already been delivered, failed or cancelled cannot
+        be cancelled again: the endpoint returns `400 VALIDATION_ERROR`. A
+        concurrent state change that loses the race returns `409 CONFLICT`.
+        Cancellation is not available for recurring-schedule occurrences.
+      tags:
+        - Schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '200':
+          description: The cancelled schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+              example:
+                schedule:
+                  id: msg_01hv8t3p9r2q4x7y9z
+                  status: cancelled
+                  from: sender@example.com
+                  to:
+                    - recipient@example.com
+                  subject: Your invoice is ready
+                  html: '<p>Your invoice is attached to your account.</p>'
+                  text: null
+                  reply_to: null
+                  tag: null
+                  scheduled_at: '2026-11-20T14:30:00.000Z'
+                  provider_id: null
+                  final_provider_id: null
+                  attempt_count: 0
+                  cost_usd: null
+                  idempotency_key: invoice-42-reminder
+                  created_at: '2026-11-19T12:00:00.000Z'
+                  completed_at: '2026-11-19T12:05:00.000Z'
+        '400':
+          description: Schedule is no longer in the scheduled state, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Only scheduled emails can be cancelled
+                code: VALIDATION_ERROR
+        '401':
+          description: Missing, invalid, or revoked API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid or revoked API key
+                code: AUTHENTICATION_ERROR
+        '403':
+          description: API key lacks schedules:write
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: 'API key missing required scope: "schedules:write"'
+                code: FORBIDDEN
+        '404':
+          description: Schedule not found in the authenticated organization (or not a one-time schedule)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Scheduled email not found
+                code: NOT_FOUND
+        '409':
+          description: The schedule changed concurrently while cancellation was in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: The scheduled email changed while cancellation was in progress
+                code: CONFLICT
+        '429':
+          description: API rate limit exceeded
+          headers:
+            Retry-After:
+              description: Seconds until the rate-limit window resets
+              schema:
+                type: integer
+            X-RateLimit-Limit:
+              description: Requests allowed per window
+              schema:
+                type: integer
+            X-RateLimit-Remaining:
+              description: Requests remaining in the current window
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Rate limit exceeded (100 requests per minute)
+                code: RATE_LIMITED
+                retry_after_seconds: 42
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Internal server error
+                code: INTERNAL_ERROR
+
+  /api/webhooks/{slug}/{connectionId}:
+    post:
+      operationId: receiveProviderWebhook
+      summary: Receive provider webhook event
+      description: |
+        Unified webhook receiver for email provider events. The `slug` path
+        segment selects the provider adapter (signature scheme + payload
+        normalization) and `connectionId` identifies the connected provider
+        account whose stored webhook secret verifies the request. ESIray
+        automatically processes delivery confirmations, bounces, complaints,
+        opens, and clicks.
+
+        **Bounces and complaints** automatically create suppression list entries.
+        **Delivery and bounce** events update the email message status.
+
+        **Duplicate deliveries** - providers retry a webhook until they get a
+        2xx. Each event is identified by the send attempt, the event type, the
+        normalized recipient and the provider's own per-event id where the
+        provider documents one (SendGrid `sg_event_id`, Postmark record `ID`,
+        Amazon SNS `MessageId`) - otherwise the event timestamp. The first
+        delivery of an event applies its effects (message status, suppression,
+        usage booking, outbound fan-out) exactly once; a replayed delivery
+        returns `200` and changes nothing, and a delivery that arrives after a
+        partially failed attempt resumes only the steps that did not finish.
+        Two recipients of the same message that report the same event in the
+        same second are two distinct events.
+
+        **Signature verification is required** - the scheme depends on the
+        provider. The table below lists what each provider must send; the
+        connection's stored webhook secret is the shared key in every case.
+
+        Configure the provider dashboard endpoint as
+        `https://<your-host>/api/webhooks/<slug>/<connectionId>` (shown in
+        Dashboard -> Email Providers -> Edit) and paste the secret into
+        the connection's webhook-secret field.
+
+        ### Signature verification by provider
+        | slug | scheme | what the provider must send |
+        | --- | --- | --- |
+        | `resend` | Standard Webhooks (Svix) | `svix-id`, `svix-timestamp`, `svix-signature` - HMAC-SHA256 over `<svix-id>.<svix-timestamp>.<raw body>` keyed with the connection secret, base64 as `v1,<base64>`, 5-minute timestamp tolerance |
+        | `sparkpost` | Standard Webhooks (Svix) or shared secret | `webhook-id`, `webhook-timestamp`, `webhook-signature` headers, or `Authorization: Bearer <secret>` / HTTP Basic |
+        | `sendgrid` | ECDSA (Twilio SendGrid Event Webhook) | `x-twilio-email-event-webhook-signature` (base64 ASN.1 DER ECDSA signature) and `x-twilio-email-event-webhook-timestamp`; the connection secret holds the verification public key |
+        | `mailgun` | Mailgun event webhook signature | a `signature` object in the payload with `token`, `timestamp` and `signature` (HMAC-SHA256 hex over `timestamp + token`) |
+        | `mandrill` | Mandrill HMAC-SHA1 | `X-Mandrill-Signature` header (base64 HMAC-SHA1 over the registered URL and the decoded form parameters) and a form-encoded body |
+        | `amazon-ses` | Amazon SNS envelope | an SNS envelope whose `TopicArn` equals the connection secret, with a valid SNS signature and a message age under 24 hours |
+        | `brevo` | Shared secret | `Authorization: Bearer <secret>` (Brevo signs no payload) |
+        | `smtp2go` | Shared secret | `Authorization: Bearer <secret>` or HTTP Basic |
+        | `postmark` | Shared secret | `Authorization: Bearer <secret>` or HTTP Basic |
+        | `mailjet` | Shared secret | `Authorization: Bearer <secret>` or HTTP Basic |
+
+        ### Supported event types
+        - `resend` - `email.delivered`, `email.bounced`, `email.complained`,
+          `email.opened`, `email.clicked`
+        - `brevo` - `delivered`, `hard_bounce`, `invalid_email` (both bounce
+          and auto-suppress the recipient), `spam` (complaint),
+          `opened`, `unique_opened`, `proxy_open`, `unique_proxy_open`,
+          `click`, `unsubscribed`. `soft_bounce`, `request`, `deferred`,
+          `blocked` and `error` are ignored: they are temporary or
+          non-address-level events, and a soft bounce must never suppress an
+          address.
+        - `smtp2go` - `delivered`, `open`, `click`, `spam`, `unsubscribe`, and
+          `bounce` with `bounce=hard`. A `bounce` with `bounce=soft` and the
+          `processed` / `resubscribe` / `reject` events are ignored.
+        - `postmark` - `Delivery`, `Bounce` (hard bounce or inactive
+          recipient), `SpamComplaint`, `Open`, `Click`, `SubscriptionChange`
+          with `SuppressSending=true`
+        - `mailjet` - `sent`, `open`, `click`, `bounce`, `spam`, `unsub`
+        - `sparkpost` - legacy `delivery`, `bounce`, `out_of_band`,
+          `spam_complaint`, `open`, `initial_open`, `click`, `amp_click`, and
+          the Standard Webhooks names `email.delivered`, `email.bounced`,
+          `email.out_of_band_bounce`, `email.complained`, `email.opened`,
+          `email.clicked`, `email.unsubscribed`, `email.list_unsubscribed`
+        - `mailgun` - `delivered`, `opened`, `clicked`, `failed` (bounce),
+          `complained`, `unsubscribed`
+        - `sendgrid` - `delivered`, `open`, `click`, `bounce`, `spamreport`,
+          `unsubscribe`, `group_unsubscribe`
+        - `mandrill` - `delivered`, `open`, `click`, `hard_bounce`, `spam`,
+          `unsub`. `soft_bounce`, `deferral` and `reject` are ignored.
+        - `amazon-ses` - `Delivery`, `Bounce` (permanent bounces only),
+          `Complaint`, `Open`, `Click` inside the SNS notification message
+      tags:
+        - Webhooks
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema:
+            type: string
+          description: Provider catalog slug
+          example: resend
+        - in: path
+          name: connectionId
+          required: true
+          schema:
+            type: string
+          description: ID of the connected email provider account
+          example: 6f9d2a4e-1b7c-4c33-9a10-2d5e8f0a7b61
+        - in: header
+          name: svix-id
+          required: false
+          schema:
+            type: string
+          description: Svix message ID (required when slug=resend)
+        - in: header
+          name: svix-timestamp
+          required: false
+          schema:
+            type: string
+          description: Unix timestamp (seconds) when the webhook was sent (required when slug=resend)
+        - in: header
+          name: svix-signature
+          required: false
+          schema:
+            type: string
+          description: 'Space-separated `v1,<base64>` HMAC-SHA256 signatures (required when slug=resend)'
+        - in: header
+          name: webhook-id
+          required: false
+          schema:
+            type: string
+          description: Standard Webhooks message ID (required for the SparkPost Standard Webhooks scheme)
+        - in: header
+          name: webhook-timestamp
+          required: false
+          schema:
+            type: string
+          description: Unix timestamp (seconds) when the webhook was sent (required for the SparkPost Standard Webhooks scheme)
+        - in: header
+          name: webhook-signature
+          required: false
+          schema:
+            type: string
+          description: 'Space-separated `v1,<base64>` HMAC-SHA256 signatures (required for the SparkPost Standard Webhooks scheme)'
+        - in: header
+          name: x-twilio-email-event-webhook-signature
+          required: false
+          schema:
+            type: string
+          description: Base64 ASN.1 DER ECDSA signature (required when slug=sendgrid)
+        - in: header
+          name: x-twilio-email-event-webhook-timestamp
+          required: false
+          schema:
+            type: string
+          description: Unix timestamp (seconds) when the webhook was sent (required when slug=sendgrid)
+        - in: header
+          name: X-Mandrill-Signature
+          required: false
+          schema:
+            type: string
+          description: Base64 HMAC-SHA1 signature (required when slug=mandrill)
+        - in: header
+          name: Authorization
+          required: false
+          schema:
+            type: string
+          description: 'Bearer token or HTTP Basic credential matching the connection secret (required when slug=brevo, smtp2go, postmark, mailjet, or the legacy SparkPost scheme)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: >-
+                Provider-specific event payload. The shape is the provider's
+                own documented webhook format (the Resend payload is shown as
+                the example below, and documented as the `ResendWebhookPayload`
+                schema). Mandrill posts a form-encoded body with a
+                `mandrill_events` field, and Amazon SES posts an SNS envelope
+                whose `Message` holds the SES notification.
+              additionalProperties: true
+            example:
+              type: email.delivered
+              created_at: '2026-09-18T10:30:00.000Z'
+              data:
+                email_id: 56761188-7520-42d8-8898-ff6fc54ce618
+                from: Acme <onboarding@resend.dev>
+                to:
+                  - delivered@resend.dev
+                subject: Welcome
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              description: >-
+                Form-encoded event payload (Mandrill posts its events in a
+                `mandrill_events` field).
+              additionalProperties: true
+            example:
+              mandrill_events: '[{"event":"delivered","msg":{"_id":"abc123","email":"recipient@example.com"}}]'
+      responses:
+        '200':
+          description: Webhook received
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
+                    example: true
+        '400':
+          description: The JSON payload is not valid JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid JSON
+        '401':
+          description: Invalid or missing signature/bearer credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid signature
+        '404':
+          description: Unknown provider slug, missing connection, or slug/connection mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Webhook connection not found
+        '500':
+          description: Webhook secret not configured or internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Webhook secret not configured
+        '501':
+          description: The provider adapter does not implement a webhook receiver
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Webhook receiver not available for this provider
+
+  /api/webhooks/paddle:
+    post:
+      operationId: receivePaddleWebhook
+      summary: Receive Paddle billing webhook event
+      description: |
+        Webhook receiver for Paddle Billing events (subscription lifecycle and
+        payment failures). Keeps each organization's plan subscription in sync:
+        checkout sends a signed checkout token in `custom_data.t`, and the
+        token binds the organization and plan to the checkout. Cancelled
+        subscriptions immediately fall back to Free-tier plan limits.
+
+        **Signature verification is required** - requests must carry a valid
+        `Paddle-Signature` header (HMAC-SHA256 over `ts:<raw body>`, keyed
+        with the Paddle webhook secret). A missing or invalid signature
+        returns `401`.
+
+        **Organization binding** - ESIray never trusts raw
+        `custom_data.organizationId` / `custom_data.planSlug`: the hosted
+        checkout page is public, so that echo can be tampered with by a buyer.
+        Only the signed `custom_data.t` token (valid for 24 hours) is honored.
+        When no valid token is present, ESIray falls back to the known Paddle
+        subscription or customer id, and ignores an untrusted
+        `custom_data.organizationId`.
+
+        **Idempotency** - Paddle re-delivers events until it receives a 2xx.
+        Events are deduplicated via a unique constraint on `paddle_event_id`;
+        duplicates that were already processed return 200 immediately, while
+        events that previously failed processing are retried.
+
+        **Ordering** - Paddle does not guarantee delivery order and a retry
+        reuses the same `event_id`. ESIray therefore orders events by
+        `occurred_at` (compared as epoch milliseconds) with `event_id` as the
+        tie-break, and only applies a **strictly newer** event to the stored
+        subscription. An older or repeated event is acknowledged with `200`
+        but changes nothing, and `canceled` is terminal for that Paddle
+        subscription - a later event cannot revive it. An event whose
+        `occurred_at` cannot be parsed is acknowledged without changing state.
+
+        **Acknowledgement** - the 2xx is only returned after the processing
+        outcome is durably recorded. A processing or storage failure returns
+        `500` so Paddle retries the delivery.
+
+        ### Processed Event Types
+        - `subscription.created`, `subscription.activated`, `subscription.updated`,
+          `subscription.resumed`, `subscription.trialing` - create or update the
+          local subscription
+        - `subscription.paused` - mark the subscription paused
+        - `subscription.canceled` - mark canceled, org falls back to Free limits
+        - `subscription.past_due` - mark the subscription past due
+        - `transaction.payment_failed` - mark the referenced subscription past due
+
+        Every other event type is stored and acknowledged, but changes no
+        subscription.
+      tags:
+        - Webhooks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaddleWebhookPayload'
+            example:
+              event_id: evt_01hv8t3p9r2q4x7y9z
+              event_type: subscription.activated
+              occurred_at: '2026-09-01T12:00:00.000Z'
+              data:
+                id: sub_01hv8t3p9r2q4x7y9z
+                status: active
+                customer_id: ctm_01hv8t3p9r2q4x7y9z
+                items:
+                  - price:
+                      id: pri_01hv8t3p9r2q4x7y9z
+                      unit_price:
+                        amount: '15000'
+                        currency_code: USD
+                current_billing_period:
+                  starts_at: '2026-09-01T00:00:00.000Z'
+                  ends_at: '2026-09-30T23:59:59.999Z'
+                custom_data:
+                  t: v1.eyJvcmdhbml6YXRpb25JZCI6Im9yZ19hMWIyYzNkNCJ9.sig
+      parameters:
+        - in: header
+          name: Paddle-Signature
+          required: true
+          schema:
+            type: string
+          description: '`ts=<unix timestamp>;h1=<base64 HMAC-SHA256>` over `ts:<raw body>`'
+      responses:
+        '200':
+          description: Webhook received (or duplicate already processed)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
+                    example: true
+                  duplicate:
+                    type: boolean
+                    description: True when the event was already processed
+                    example: false
+        '400':
+          description: Invalid JSON or missing event_id/event_type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid or missing Paddle-Signature header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Webhook secret not configured or processing failed (Paddle will retry)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API Key
+      description: |
+        API key with `sk_live_` prefix. Obtain from the ESIray dashboard.
+        The key must carry the scope required by the endpoint: `send`,
+        `ai:draft`, `schedules:read`, or `schedules:write`.
+
+  parameters:
+    ScheduleId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        maxLength: 200
+      description: One-time scheduled email id (`email_messages.id`)
+      example: msg_01hv8t3p9r2q4x7y9z
+
+  schemas:
+    SendEmailRequest:
+      type: object
+      description: Request body for sending an email
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - subject
+      anyOf:
+        - required:
+            - html
+        - required:
+            - text
+      properties:
+        from:
+          type: string
+          format: email
+          description: Sender email address
+          example: sender@example.com
+        to:
+          type: array
+          items:
+            type: string
+            format: email
+          minItems: 1
+          maxItems: 50
+          description: Recipient email addresses (1-50)
+          example:
+            - recipient@example.com
+        subject:
+          type: string
+          description: Email subject line
+          example: Welcome to ESIray
+        html:
+          type: string
+          description: HTML body content (at least one of `html` or `text` is required)
+          example: '<h1>Hello</h1><p>Welcome!</p>'
+        text:
+          type: string
+          description: Plain text body content (at least one of `html` or `text` is required)
+          example: Hello! Welcome!
+        tag:
+          type: string
+          maxLength: 100
+          description: Optional tag for routing and filtering
+          example: welcome
+        reply_to:
+          type: string
+          format: email
+          description: Reply-to email address
+          example: support@example.com
+        idempotency_key:
+          type: string
+          maxLength: 255
+          description: Unique key to prevent duplicate sends
+          example: unique-key-123
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Arbitrary metadata attached to the message
+          example:
+            campaign: onboarding
+            source: website
+
+    SendEmailResponse:
+      type: object
+      description: Response from a successful send
+      properties:
+        id:
+          type: string
+          description: Unique message ID
+          example: msg_a1b2c3d4e5f6
+        status:
+          type: string
+          enum:
+            - delivered
+            - queued
+            - scheduled
+            - sending
+            - bounced
+            - failed
+            - all_providers_failed
+            - pending_reconciliation
+            - cancelled
+          description: >-
+            Final message status. `pending_reconciliation` means a provider
+            attempt timed out or its response was lost after a possible
+            acceptance — ESIray did not attempt remaining providers to avoid a
+            possible duplicate delivery, and the message may or may not have
+            been sent. Do not blindly retry; reuse the same `idempotency_key`
+            if you retry. `failed` covers a request that never reached a
+            provider (monthly quota exhausted, unregistered sender domain, or
+            every recipient suppressed); `all_providers_failed` means every
+            candidate provider connection was tried and rejected the message.
+          example: delivered
+        provider:
+          type: string
+          description: Provider slug used to send (e.g., resend, brevo, smtp2go)
+          example: resend
+        provider_message_id:
+          type:
+            - string
+            - "null"
+          description: Provider's message ID for tracking
+          example: abc123xyz
+        cost_usd:
+          type:
+            - string
+            - "null"
+          description: >-
+            Estimated provider cost of the email in USD, as a string with six
+            decimals. This is an ESTIMATE built from the per-connection
+            override, the provider's catalog list price, or the provider
+            adapter's own price — it is never a provider invoice and never the
+            amount ESIray bills: ESIray charges the monthly plan price only,
+            and every plan has a hard monthly email limit. `null` means no
+            estimate is known; the value is never reported as "$0.00".
+          example: "0.000400"
+        latency_ms:
+          type: integer
+          description: Total processing latency in milliseconds
+          example: 245
+        retry:
+          type: boolean
+          description: >-
+            True when this response replays the stored outcome of a previous
+            request with the same `idempotency_key` — the message was never
+            re-processed, and every field reflects the original send
+            (including the original provider, provider message id, cost,
+            latency and failure diagnostics).
+          example: false
+        error:
+          type: string
+          description: Human-readable diagnostic when the message was not delivered (e.g. provider failures or suppressed recipients)
+          example: 'All providers failed — resend (Resend Prod): application_error — HTTP 401: Unauthenticated'
+        code:
+          type: string
+          enum:
+            - provider_limit_reached
+          description: >-
+            Present only when the message failed because every candidate
+            connection had reached a configured daily or monthly send limit.
+            `status` is `all_providers_failed` and each failure entry carries
+            `error_code: PROVIDER_LIMIT_REACHED` with the limit and its reset
+            time in `error_message`. Raise or clear the limit in
+            Dashboard → Email Providers, or let the window roll over (UTC).
+          example: provider_limit_reached
+        failures:
+          type: array
+          description: Per-provider failure diagnostics, present when the send failed or the outcome is unknown (all_providers_failed, pending_reconciliation, or a failed idempotent retry)
+          items:
+            $ref: '#/components/schemas/ProviderFailure'
+        skipped_recipients:
+          type: array
+          description: >-
+            Recipient addresses that were skipped because they are on the
+            organization's suppression list. The message was delivered to the
+            remaining recipients; the skipped addresses consumed no quota.
+            Present on a fresh send and on an idempotent replay. The field is
+            omitted when no recipient was skipped.
+          items:
+            type: string
+            format: email
+          example:
+            - suppressed@example.com
+
+    ProviderFailure:
+      type: object
+      description: Why a single provider could not deliver the message
+      properties:
+        provider:
+          type: string
+          description: Provider slug (e.g., resend)
+          example: resend
+        provider_id:
+          type: string
+          description: The email provider record ID
+          example: ep_9f2a1b
+        provider_name:
+          type: string
+          description: Display name of the provider connection
+          example: Resend Prod
+        error_code:
+          type: string
+          description: Provider-specific error code (e.g., application_error, HTTP_503, CREDENTIALS_ERROR, CIRCUIT_OPEN, PROVIDER_LIMIT_REACHED)
+          example: application_error
+        error_message:
+          type: string
+          description: Human-readable error message from the provider or engine
+          example: 'HTTP 401: Unauthenticated'
+
+    MessageStatus:
+      type: string
+      enum:
+        - scheduled
+        - queued
+        - sending
+        - delivered
+        - bounced
+        - failed
+        - all_providers_failed
+        - pending_reconciliation
+        - cancelled
+      description: Stored message status for a one-time scheduled email.
+
+    AiDraftContextField:
+      type: string
+      enum:
+        - purpose
+        - preferences
+        - tone
+        - instructions
+      description: |
+        Recipient-profile context block to include. Each selected field is
+        sent as quoted, untrusted reference data; nothing else from the
+        profile is included.
+
+    AiDraftRequest:
+      type: object
+      description: Request body for generating an AI-assisted email draft.
+      additionalProperties: false
+      required:
+        - profile_id
+        - mode
+        - context_fields
+      properties:
+        profile_id:
+          type: string
+          maxLength: 200
+          description: Organization-owned recipient profile id
+          example: rp_01hv8t3p9r2q4x7y9z
+        mode:
+          type: string
+          enum:
+            - compose
+            - improve
+          description: Generate a new draft, or improve an existing subject/body
+        context_fields:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/AiDraftContextField'
+          description: Profile context blocks explicitly selected for this request
+        instruction:
+          type: string
+          maxLength: 2000
+          description: User instruction for the model (treated as untrusted text)
+          example: Write a concise welcome email for a new customer.
+        existing_subject:
+          type: string
+          maxLength: 500
+          description: Existing subject to improve; only valid when `mode` is `improve`
+          example: Welcome aboard
+        existing_body:
+          type: string
+          maxLength: 20000
+          description: Existing body to improve; only valid when `mode` is `improve`
+          example: Thanks for signing up. Your account is ready.
+        attachment_ids:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 200
+          description: |
+            Organization-owned profile attachment ids. Every selected provider
+            must be permitted to receive each file; otherwise the request
+            fails before generating. Requires attachment storage in the
+            deployment.
+
+    AiDraftResponse:
+      type: object
+      description: Generated draft and safe metadata. No email is sent or stored.
+      required:
+        - draft
+        - provider
+        - provider_display_name
+        - model
+        - fallback_used
+        - attachment_count
+      properties:
+        draft:
+          type: object
+          required:
+            - subject
+            - body
+          properties:
+            subject:
+              type: string
+              maxLength: 500
+              description: Generated subject line
+            body:
+              type: string
+              maxLength: 20000
+              description: Generated plain-text body
+        provider:
+          type: string
+          description: Provider id that produced the draft
+          example: builtin
+        provider_display_name:
+          type: string
+          description: Human-readable provider name
+          example: ESIray built-in
+        model:
+          type: string
+          description: Model id that produced the draft
+          example: '@cf/meta/llama-3.1-8b-instruct-fp8-fast'
+        fallback_used:
+          type: boolean
+          description: True when the primary provider failed and an opted-in fallback produced the draft
+          example: false
+        attachment_count:
+          type: integer
+          minimum: 0
+          maximum: 4
+          description: Number of profile images sent to the provider for this request
+          example: 0
+
+    CreateScheduleRequest:
+      type: object
+      description: Request body for creating one explicit one-time scheduled email.
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - subject
+        - scheduled_at
+      anyOf:
+        - required:
+            - html
+        - required:
+            - text
+      properties:
+        from:
+          type: string
+          format: email
+          maxLength: 320
+          description: Sender email address (must pass the normal from-domain rule at delivery time)
+          example: sender@example.com
+        to:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: email
+            maxLength: 320
+          description: Recipient email addresses (1-50)
+          example:
+            - recipient@example.com
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Subject line
+          example: Your invoice is ready
+        html:
+          type: string
+          maxLength: 1000000
+          description: HTML body (at least one of `html` or `text` is required)
+          example: '<p>Your invoice is attached to your account.</p>'
+        text:
+          type: string
+          maxLength: 1000000
+          description: Plain-text body (at least one of `html` or `text` is required)
+        reply_to:
+          type: string
+          format: email
+          maxLength: 320
+          description: Optional Reply-To address
+          example: support@example.com
+        tag:
+          type: string
+          maxLength: 100
+          description: Optional tag used by routing rules
+          example: billing
+        provider_id:
+          type: string
+          maxLength: 200
+          description: |
+            Optional enabled provider connection owned by the same
+            organization. When omitted, routing rules choose the provider at
+            delivery time.
+          example: ep_01hv8t3p9r2q4x7y9z
+        scheduled_at:
+          type: string
+          format: date-time
+          description: |
+            Absolute instant with an explicit timezone offset. Must be at
+            least 60 seconds in the future and inside the plan horizon.
+          example: '2026-11-20T14:30:00.000Z'
+        idempotency_key:
+          type: string
+          maxLength: 200
+          description: Optional key that makes retries return the original schedule instead of creating another
+          example: invoice-42-reminder
+
+    Schedule:
+      type: object
+      description: A one-time scheduled email.
+      required:
+        - id
+        - status
+        - from
+        - to
+        - subject
+        - html
+        - text
+        - reply_to
+        - tag
+        - scheduled_at
+        - provider_id
+        - final_provider_id
+        - attempt_count
+        - cost_usd
+        - idempotency_key
+        - created_at
+        - completed_at
+      properties:
+        id:
+          type: string
+          description: Message id (`email_messages.id`)
+          example: msg_01hv8t3p9r2q4x7y9z
+        status:
+          $ref: '#/components/schemas/MessageStatus'
+        from:
+          type: string
+          format: email
+          example: sender@example.com
+        to:
+          type: array
+          items:
+            type: string
+            format: email
+          example:
+            - recipient@example.com
+        subject:
+          type:
+            - string
+            - "null"
+          example: Your invoice is ready
+        html:
+          type:
+            - string
+            - "null"
+          description: Stored HTML body, if provided
+        text:
+          type:
+            - string
+            - "null"
+          description: Stored plain-text body, if provided
+        reply_to:
+          type:
+            - string
+            - "null"
+          example: null
+        tag:
+          type:
+            - string
+            - "null"
+          example: billing
+        scheduled_at:
+          type: string
+          format: date-time
+          description: Canonical UTC instant when delivery becomes due
+          example: '2026-11-20T14:30:00.000Z'
+        provider_id:
+          type:
+            - string
+            - "null"
+          description: Provider pin chosen at creation, when one was supplied
+          example: null
+        final_provider_id:
+          type:
+            - string
+            - "null"
+          description: Provider that handled the delivery, once known
+          example: null
+        attempt_count:
+          type: integer
+          minimum: 0
+          description: Number of provider attempts recorded for the message
+          example: 0
+        cost_usd:
+          type:
+            - string
+            - "null"
+          description: |
+            Estimated provider cost of the delivered email, as a string with
+            six decimals. This is an estimate, never an invoice. `null` means
+            no estimate is known and is never reported as "$0.00".
+          example: null
+        idempotency_key:
+          type:
+            - string
+            - "null"
+          description: Caller-supplied idempotency key, if any (the `schedule:v1:` storage prefix is not exposed)
+          example: invoice-42-reminder
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-11-19T12:00:00.000Z'
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the message reached a terminal state (delivered, failed, cancelled)
+          example: null
+
+    ScheduleResponse:
+      type: object
+      required:
+        - schedule
+      properties:
+        schedule:
+          $ref: '#/components/schemas/Schedule'
+
+    ScheduleMutationResponse:
+      type: object
+      required:
+        - schedule
+        - retry
+      properties:
+        schedule:
+          $ref: '#/components/schemas/Schedule'
+        retry:
+          type: boolean
+          description: True when this is an idempotent replay of an existing schedule
+          example: false
+
+    SchedulePagination:
+      type: object
+      required:
+        - limit
+        - offset
+        - count
+        - hasMore
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 50
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          example: 0
+        count:
+          type: integer
+          minimum: 0
+          description: Number of schedules returned in this page
+          example: 1
+        hasMore:
+          type: boolean
+          description: True when another page exists at the next offset
+          example: false
+
+    ScheduleListResponse:
+      type: object
+      required:
+        - schedules
+        - pagination
+      properties:
+        schedules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Schedule'
+        pagination:
+          $ref: '#/components/schemas/SchedulePagination'
+
+    ErrorResponse:
+      type: object
+      description: Error response
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+          example: Invalid request
+        code:
+          type: string
+          description: Optional error code
+          example: VALIDATION_ERROR
+        retry_after_seconds:
+          type: integer
+          description: >-
+            Seconds to wait before retrying. Present on rate-limit (429)
+            responses and on AI quota responses; the same value is sent in the
+            `Retry-After` header.
+          example: 42
+
+    OutboundEmailEvent:
+      type: object
+      description: Outbound email event delivered to a registered webhook endpoint
+      required:
+        - id
+        - type
+        - createdAt
+        - data
+      properties:
+        id:
+          type: string
+          description: Stable event id (sha256) — deduplicate on this value
+          example: 9f2c1d4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d
+        type:
+          type: string
+          enum:
+            - delivered
+            - bounced
+            - complained
+            - opened
+            - clicked
+            - unsubscribed
+          description: Email event type
+          example: delivered
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-09-24T10:30:00.000Z'
+        data:
+          type: object
+          required:
+            - organizationId
+            - emailMessageId
+            - sendAttemptId
+            - provider
+            - providerMessageId
+            - recipient
+          properties:
+            organizationId:
+              type: string
+              example: org_a1b2c3d4
+            emailMessageId:
+              type: string
+              example: msg_01hv8t3p9r2q4x7y9z
+            sendAttemptId:
+              type: string
+              example: att_01hv8t3p9r2q4x7y9z
+            provider:
+              type: string
+              example: resend
+            providerMessageId:
+              type: string
+              example: 56761188-7520-42d8-8898-ff6fc54ce618
+            recipient:
+              type: string
+              example: user@example.com
+
+    OutboundProviderDownEvent:
+      type: object
+      description: Outbound provider-health event delivered to a registered webhook endpoint
+      required:
+        - id
+        - type
+        - createdAt
+        - data
+      properties:
+        id:
+          type: string
+          description: Stable event id (sha256) — deduplicate on this value
+          example: 9f2c1d4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d
+        type:
+          type: string
+          enum:
+            - provider.down
+          description: Provider-health event type
+          example: provider.down
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-09-24T10:30:00.000Z'
+        data:
+          type: object
+          required:
+            - organizationId
+            - providerId
+            - providerSlug
+            - status
+            - consecutiveFailures
+          properties:
+            organizationId:
+              type: string
+              example: org_a1b2c3d4
+            providerId:
+              type: string
+              description: The email provider connection that went down
+              example: ep_9f2a1b
+            providerSlug:
+              type: string
+              example: resend
+            status:
+              type: string
+              description: Provider health status at the time of the event
+              example: down
+            consecutiveFailures:
+              type: integer
+              description: Number of consecutive transient failures that tripped the breaker
+              example: 5
+            circuitOpenUntil:
+              type:
+                - string
+                - "null"
+              format: date-time
+              description: When the circuit breaker reopens for this connection
+              example: '2026-09-24T11:00:00.000Z'
+
+    ResendWebhookPayload:
+      type: object
+      description: Webhook payload from Resend
+      required:
+        - type
+        - created_at
+        - data
+      properties:
+        type:
+          type: string
+          description: Event type (email.delivered, email.bounced, email.complained, email.opened, email.clicked)
+          example: email.delivered
+        created_at:
+          type: string
+          format: date-time
+          description: When the event occurred
+          example: '2026-09-18T10:30:00.000Z'
+        data:
+          type: object
+          required:
+            - email_id
+          properties:
+            email_id:
+              type: string
+              description: Resend's email ID
+              example: 56761188-7520-42d8-8898-ff6fc54ce618
+            from:
+              type: string
+              description: Sender address
+              example: Acme <onboarding@resend.dev>
+            to:
+              type: array
+              items:
+                type: string
+              description: Array of impacted recipient email addresses
+              example:
+                - delivered@resend.dev
+            subject:
+              type: string
+              description: Email subject
+              example: Welcome
+            bounce:
+              type: object
+              description: Bounce details from the receiving server (email.bounced only)
+              properties:
+                message:
+                  type: string
+                  description: Detailed bounce message from the receiving server
+                subType:
+                  type: string
+                  description: Bounce sub-type (e.g., Suppressed, MessageRejected)
+                type:
+                  type: string
+                  description: Bounce type (e.g., Permanent, Temporary)
+
+    PaddleWebhookPayload:
+      type: object
+      description: Webhook payload from Paddle Billing
+      required:
+        - event_id
+        - event_type
+        - occurred_at
+        - data
+      properties:
+        event_id:
+          type: string
+          description: Unique Paddle event ID (used for idempotency)
+          example: evt_01hv8t3p9r2q4x7y9z
+        event_type:
+          type: string
+          description: Event type (subscription.activated, subscription.updated, subscription.canceled, subscription.past_due, transaction.payment_failed, ...)
+          example: subscription.activated
+        occurred_at:
+          type: string
+          format: date-time
+          description: When the event occurred
+          example: '2026-09-01T12:00:00.000Z'
+        data:
+          type: object
+          description: Event payload (subscription or transaction object)
+          properties:
+            id:
+              type: string
+              description: Paddle subscription ID (sub_...) or transaction ID (txn_...)
+              example: sub_01hv8t3p9r2q4x7y9z
+            status:
+              type: string
+              description: Paddle status (active, trialing, past_due, paused, canceled)
+              example: active
+            customer_id:
+              type: string
+              description: Paddle customer ID (ctm_...)
+              example: ctm_01hv8t3p9r2q4x7y9z
+            subscription_id:
+              type: string
+              description: Related subscription ID (transaction.payment_failed only)
+              example: sub_01hv8t3p9r2q4x7y9z
+            current_billing_period:
+              type: object
+              description: Current billing period bounds
+              properties:
+                starts_at:
+                  type: string
+                  format: date-time
+                  example: '2026-09-01T00:00:00.000Z'
+                ends_at:
+                  type: string
+                  format: date-time
+                  example: '2026-09-30T23:59:59.999Z'
+            custom_data:
+              type: object
+              description: >-
+                Custom data passed at checkout. Only the signed `t` token is
+                honored — it binds the checkout to an ESIray organization and
+                plan. Raw `organizationId` / `planSlug` fields are ignored
+                because the hosted checkout page is public and that echo can
+                be tampered with.
+              properties:
+                t:
+                  type: string
+                  description: Signed checkout token (`v1.<base64url payload>.<hmac>`), valid for 24 hours
+                  example: v1.eyJvcmdhbml6YXRpb25JZCI6Im9yZ19hMWIyYzNkNCJ9.sig
+                organizationId:
+                  type: string
+                  description: Untrusted ESIray organization ID — ignored unless a valid `t` token is present
+                  example: org_a1b2c3d4
+                planSlug:
+                  type: string
+                  description: Untrusted ESIray plan slug — ignored unless a valid `t` token is present
+                  example: starter
+
+webhooks:
+  emailEvent:
+    post:
+      operationId: receiveEmailEventOutbound
+      summary: Outbound email event delivery from ESIray to your endpoint
+      description: |
+        ESIray delivers processed email provider events (delivered, bounced,
+        complained, opened, clicked, unsubscribed) to endpoints registered in
+        Dashboard → Webhooks. Requests are signed with the Standard Webhooks
+        scheme: `svix-id`, `svix-timestamp`, and `svix-signature`
+        (HMAC-SHA256 over `id.timestamp.body`, base64, `v1,` prefix) using the
+        per-endpoint secret shown in the dashboard.
+
+        `svix-id` is stable across retries. Only `2xx` responses count as
+        success. A `410 Gone` response disables the endpoint. Every other
+        status is retried, up to 6 attempts in total, with fixed delays of
+        300, 1800, 7200, 18000 and 43200 seconds between them. A `Retry-After`
+        header on any retryable response overrides the next delay (capped at
+        4 hours). Each attempt times out after 15 seconds.
+
+        Provider-health events are delivered through a separate event type —
+        see `providerDown`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutboundEmailEvent'
+            example:
+              id: 9f2c1d4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d
+              type: delivered
+              createdAt: '2026-09-24T10:30:00.000Z'
+              data:
+                organizationId: org_a1b2c3d4
+                emailMessageId: msg_01hv8t3p9r2q4x7y9z
+                sendAttemptId: att_01hv8t3p9r2q4x7y9z
+                provider: resend
+                providerMessageId: 56761188-7520-42d8-8898-ff6fc54ce618
+                recipient: user@example.com
+      parameters:
+        - name: svix-id
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Stable event id (same value as body.id)
+        - name: svix-timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Unix timestamp (seconds) of this delivery attempt
+        - name: svix-signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: 'Comma/space-separated signatures, e.g. v1,<base64>'
+      responses:
+        '200':
+          description: Event accepted (2xx counts as success)
+        '410':
+          description: Endpoint no longer wants events — ESIray disables it
+
+  providerDown:
+    post:
+      operationId: receiveProviderDownOutbound
+      summary: Outbound provider-health event delivery from ESIray to your endpoint
+      description: |
+        `provider.down` is a provider-health event, not an email event: it
+        fires when a provider connection's circuit breaker trips to `down`
+        after consecutive transient failures. Silent failover still delivers
+        the email through the next healthy provider — the ping tells you to
+        check that connection's setup.
+
+        The signing scheme, retry policy and response handling are identical
+        to the email-event delivery (see `emailEvent`); only the body shape
+        differs: `data` carries the provider connection, not a message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutboundProviderDownEvent'
+            example:
+              id: 9f2c1d4e5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d
+              type: provider.down
+              createdAt: '2026-09-24T10:30:00.000Z'
+              data:
+                organizationId: org_a1b2c3d4
+                providerId: ep_9f2a1b
+                providerSlug: resend
+                status: down
+                consecutiveFailures: 5
+                circuitOpenUntil: '2026-09-24T11:00:00.000Z'
+      parameters:
+        - name: svix-id
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Stable event id (same value as body.id)
+        - name: svix-timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Unix timestamp (seconds) of this delivery attempt
+        - name: svix-signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: 'Comma/space-separated signatures, e.g. v1,<base64>'
+      responses:
+        '200':
+          description: Event accepted (2xx counts as success)
+        '410':
+          description: Endpoint no longer wants events — ESIray disables it

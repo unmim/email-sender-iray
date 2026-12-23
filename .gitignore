@@ -1,0 +1,83 @@
+# ─── dependencies ───────────────────────────────────────────────
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# ─── build ──────────────────────────────────────────────────────
+/build
+/dist/
+/out/
+*.tsbuildinfo
+
+# ─── next.js ────────────────────────────────────────────────────
+/.next/
+
+# ─── cloudflare / vinext ────────────────────────────────────────
+.wrangler/
+.wrangler/state/
+.vinext/
+local.db
+.edge-runtime*
+
+# ─── env files (strategy: .env.local only — no root .env) ───────
+# Secrets live in .env.local (gitignored). Template: .env.local.example (tracked).
+# Do not create or commit a root .env file.
+.env
+.env.*
+!.env.local.example
+.dev.vars
+.dev.vars.*
+
+# ─── testing ────────────────────────────────────────────────────
+/coverage
+test-results/
+playwright-report/
+
+# ─── performance runner (baselines in performance/baseline/ are tracked) ──
+/performance/results/
+/tests/perf/results/
+
+# ─── mutation testing (reports are CI artifacts, never committed) ──
+reports/
+.stryker-tmp/
+
+# ─── IDE / editor ───────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ─── OS ─────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── debug / logs ───────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ─── local demo / beta seeds (never commit) ─────────────────────────
+scripts/*.local.sql
+*.pem
+workspace/
+.vercel/
+.turbo/
+
+# ─── private operational / audit documents (never publish) ─────────────────
+# Tracked here so the exclusion is portable across clones and machines rather
+# than relying on .git/info/exclude. These files stay local only.
+/OPEN_SOURCE_AUDIT.md
+/TODO.md
+/OPERATIONS.md
+/PROMPT.md
+/PRE_RELEASE_AUDIT.md
+/docs/data-contribution.md

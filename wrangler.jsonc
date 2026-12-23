@@ -1,0 +1,88 @@
+{
+  "keep_vars": true,
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "esiray",
+  "compatibility_date": "2024-12-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "vinext/server/app-router-entry",
+  "assets": {
+    "not_found_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "esiray-db-dev",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "queues": {
+    "producers": [
+      { "binding": "WEBHOOK_EVENTS", "queue": "esiray-webhook-events-dev" },
+      {
+        "binding": "WEBHOOK_DELIVERY",
+        "queue": "esiray-webhook-delivery-dev"
+      }
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "r2_buckets": [
+    {
+      "binding": "ATTACHMENTS",
+      "bucket_name": "esiray-attachments-dev"
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "esiray-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "esiray-db-staging",
+          "database_id": "f0320ffa-f909-499f-9e53-58186359c4e6",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "WEBHOOK_EVENTS",
+            "queue": "esiray-webhook-events-staging"
+          },
+          {
+            "binding": "WEBHOOK_DELIVERY",
+            "queue": "esiray-webhook-delivery-staging"
+          }
+        ]
+      },
+      "ai": {
+        "binding": "AI"
+      }
+    },
+    "production": {
+      "name": "esiray",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "esiray-db",
+          "database_id": "7e1bb2fb-3806-4326-969a-0a5322f5ec93",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "queues": {
+        "producers": [
+          { "binding": "WEBHOOK_EVENTS", "queue": "esiray-webhook-events" },
+          {
+            "binding": "WEBHOOK_DELIVERY",
+            "queue": "esiray-webhook-delivery"
+          }
+        ]
+      },
+      "ai": {
+        "binding": "AI"
+      }
+    }
+  }
+}

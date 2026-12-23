@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "scenario": "C-authentication",
+  "recordedAt": "2026-11-26T07:15:09.244Z",
+  "mode": "managed-prod",
+  "baseURL": "http://127.0.0.1:3311",
+  "metrics": {
+    "requests": 88,
+    "workerRequests": 20,
+    "documentRequests": 2,
+    "rscRequests": 7,
+    "actionRequests": 4,
+    "authRequests": 7,
+    "apiRequests": 0,
+    "assetRequests": 68,
+    "externalRequests": 0,
+    "fetchRequests": 0,
+    "failedRequests": 0,
+    "status4xx": 1,
+    "status5xx": 0,
+    "duplicates": 9,
+    "transferBytes": 317624,
+    "durationMs": 20391,
+    "domContentLoadedMs": 70.70000004768372,
+    "loadMs": 87.20000004768372,
+    "fcpMs": 100
+  },
+  "requestKeys": {
+    "GET /login": 1,
+    "GET /signup?_rsc": 2,
+    "GET /contact?_rsc": 2,
+    "POST /api/auth/sign-in/email": 2,
+    "GET /signup": 1,
+    "GET /login?_rsc": 1,
+    "POST /api/auth/sign-up/email": 1,
+    "GET /dashboard?_rsc": 2,
+    "GET /api/auth/get-session": 3,
+    "POST /dashboard": 4,
+    "POST /api/auth/sign-out": 1
+  },
+  "duplicateKeys": {
+    "GET /signup?_rsc": 2,
+    "GET /contact?_rsc": 2,
+    "POST /api/auth/sign-in/email": 2,
+    "GET /dashboard?_rsc": 2,
+    "GET /api/auth/get-session": 3,
+    "POST /dashboard": 4
+  },
+  "serverTiming": {},
+  "statusCounts": {
+    "200": 87,
+    "401": 1
+  }
+}

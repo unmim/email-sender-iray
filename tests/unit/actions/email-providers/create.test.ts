@@ -30,6 +30,10 @@ import { assertProviderCap } from "@/lib/plan-limits";
 import { recordAudit } from "@/actions/_lib/audit";
 import { createEmailProvider } from "@/actions/email-providers/create";
 import { PlanLimitError } from "@/domain/errors";
+import { fakeResendApiKey, fakeWebhookSecret } from "../../../helpers/fake-keys";
+
+const API_KEY = fakeResendApiKey("created");
+const WEBHOOK_SECRET = fakeWebhookSecret("created");
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedVerifyMembership = vi.mocked(verifyOrganizationMembership);
@@ -47,7 +51,7 @@ const BASE_INPUT = {
   organizationId: "org_001",
   providerId: "resend",
   displayName: "Resend Prod",
-  credentials: { api_key: "re_secret" },
+  credentials: { api_key: API_KEY },
 };
 
 function mockBatchDb(): {
@@ -79,13 +83,13 @@ describe("createEmailProvider", () => {
 
     const result = await createEmailProvider({
       ...BASE_INPUT,
-      webhookSecret: "whsec_123",
+      webhookSecret: WEBHOOK_SECRET,
     });
 
     expect(mockedVerifyMembership).toHaveBeenCalledWith("org_001");
     expect(mockedAssertCap).toHaveBeenCalledWith("org_001");
-    expect(mockedEncrypt).toHaveBeenNthCalledWith(1, { api_key: "re_secret" });
-    expect(mockedEncrypt).toHaveBeenNthCalledWith(2, { secret: "whsec_123" });
+    expect(mockedEncrypt).toHaveBeenNthCalledWith(1, { api_key: API_KEY });
+    expect(mockedEncrypt).toHaveBeenNthCalledWith(2, { secret: WEBHOOK_SECRET });
     expect(batch).toHaveBeenCalledTimes(1);
     expect(values).toHaveBeenCalledTimes(2);
 
@@ -133,7 +137,7 @@ describe("createEmailProvider", () => {
     const result = await createEmailProvider(BASE_INPUT);
 
     expect(mockedEncrypt).toHaveBeenCalledTimes(1);
-    expect(mockedEncrypt).toHaveBeenCalledWith({ api_key: "re_secret" });
+    expect(mockedEncrypt).toHaveBeenCalledWith({ api_key: API_KEY });
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ encryptedWebhookSecret: null }));
     expect(result).not.toHaveProperty("encryptedWebhookSecret");
   });
@@ -142,7 +146,7 @@ describe("createEmailProvider", () => {
     const { batch } = mockBatchDb();
     batch.mockRejectedValue(
       new Error(
-        "Failed query: insert into email_providers (id, encrypted_credentials) values (?, ?)\nparams: p1,enc:re_secret",
+        `Failed query: insert into email_providers (id, encrypted_credentials) values (?, ?)\nparams: p1,enc:${API_KEY}`,
       ),
     );
 
@@ -153,7 +157,7 @@ describe("createEmailProvider", () => {
       code: "INTERNAL_ERROR",
       message: expect.stringContaining("Failed to save the email provider connection"),
     });
-    expect((error as Error).message).not.toContain("re_secret");
+    expect((error as Error).message).not.toContain(API_KEY);
     expect((error as Error).message).not.toContain("insert into");
     expect(mockedRecordAudit).not.toHaveBeenCalled();
   });
@@ -289,7 +293,7 @@ describe("createEmailProvider", () => {
       .mockRejectedValueOnce(new Error("kms unavailable"));
 
     await expect(
-      createEmailProvider({ ...BASE_INPUT, webhookSecret: "whsec_123" }),
+      createEmailProvider({ ...BASE_INPUT, webhookSecret: WEBHOOK_SECRET }),
     ).rejects.toMatchObject({
       statusCode: 500,
       code: "INTERNAL_ERROR",

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 
 import { env } from "cloudflare:workers";
+import { fakePaddleApiKey } from "../../../helpers/fake-keys";
 import {
   PaddleApiError,
   paddleRequest,
@@ -48,7 +49,7 @@ describe("PaddleApiError", () => {
 
 describe("paddleRequest", () => {
   beforeEach(() => {
-    env.PADDLE_API_KEY = "sk_test_key";
+    env.PADDLE_API_KEY = fakePaddleApiKey("client");
     env.PADDLE_ENVIRONMENT = undefined;
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
@@ -81,7 +82,7 @@ describe("paddleRequest", () => {
     expect(url).toBe("https://sandbox-api.paddle.com/products");
     expect(init.method).toBe("GET");
     expect(init.headers).toEqual({
-      Authorization: "Bearer sk_test_key",
+      Authorization: `Bearer ${fakePaddleApiKey("client")}`,
       "Content-Type": "application/json",
     });
     expect(result).toEqual({ id: "prod_1" });
@@ -127,7 +128,7 @@ describe("paddleRequest", () => {
 
 describe("createPaddleProduct", () => {
   beforeEach(() => {
-    env.PADDLE_API_KEY = "sk_test_key";
+    env.PADDLE_API_KEY = fakePaddleApiKey("client");
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -171,7 +172,7 @@ describe("createPaddleProduct", () => {
 
 describe("createPaddlePrice", () => {
   beforeEach(() => {
-    env.PADDLE_API_KEY = "sk_test_key";
+    env.PADDLE_API_KEY = fakePaddleApiKey("client");
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -233,7 +234,7 @@ describe("createPaddlePrice", () => {
 
 describe("getPaddleTransaction", () => {
   beforeEach(() => {
-    env.PADDLE_API_KEY = "sk_test_key";
+    env.PADDLE_API_KEY = fakePaddleApiKey("client");
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });

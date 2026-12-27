@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mapResendLastEvent, probeResendEmailStatus } from "@/lib/reconciliation/resend-probe";
+import { fakeResendApiKey } from "../../../helpers/fake-keys";
+
+const API_KEY = fakeResendApiKey("probe");
 
 describe("mapResendLastEvent", () => {
   it("maps delivery-implying events to delivered", () => {
@@ -35,12 +38,12 @@ describe("probeResendEmailStatus", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const probe = await probeResendEmailStatus("re_id_1", "re_api_key");
+    const probe = await probeResendEmailStatus("re_id_1", API_KEY);
 
     expect(probe).toEqual({ outcome: "delivered", lastEvent: "delivered" });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.resend.com/emails/re_id_1");
-    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer re_api_key");
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${API_KEY}`);
   });
 
   it("reports null instead of an outcome when the API rejects", async () => {
@@ -50,7 +53,7 @@ describe("probeResendEmailStatus", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const probe = await probeResendEmailStatus("re_missing", "re_api_key");
+    const probe = await probeResendEmailStatus("re_missing", API_KEY);
 
     expect(probe).toBeNull();
   });
@@ -58,7 +61,7 @@ describe("probeResendEmailStatus", () => {
   it("reports null instead of an outcome when the request fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
 
-    const probe = await probeResendEmailStatus("re_id_1", "re_api_key");
+    const probe = await probeResendEmailStatus("re_id_1", API_KEY);
 
     expect(probe).toBeNull();
   });

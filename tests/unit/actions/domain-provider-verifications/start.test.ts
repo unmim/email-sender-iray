@@ -25,6 +25,7 @@ import { decryptCredentials } from "@/lib/provider-credentials";
 import { AuthorizationError } from "@/domain/errors";
 import { mockDb, membershipWithRole, type DbMock, type DbMockConfig } from "../_db-mock";
 import { startDomainProviderVerification } from "@/actions/domain-provider-verifications/start";
+import { fakeResendApiKey } from "../../../helpers/fake-keys";
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedVerifyMembership = vi.mocked(verifyOrganizationMembership);
@@ -65,7 +66,7 @@ describe("startDomainProviderVerification", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockedVerifyMembership.mockResolvedValue(membershipWithRole("owner"));
-    mockedDecrypt.mockResolvedValue({ api_key: "re_test" });
+    mockedDecrypt.mockResolvedValue({ api_key: fakeResendApiKey("verification") });
     mockedGetAdapter.mockReturnValue(null);
     installDb();
   });

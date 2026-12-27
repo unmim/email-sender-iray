@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AmazonSesAdapter, signSigV4Request } from "@/lib/providers/amazon-ses";
+import { fakeAwsAccessKeyId, fakeAwsSecretAccessKey } from "../../helpers/fake-keys";
 
 const adapter = new AmazonSesAdapter();
 
+const ACCESS_KEY = fakeAwsAccessKeyId("ses");
+const SECRET_KEY = fakeAwsSecretAccessKey("ses");
+
 const CREDENTIALS = {
-  access_key: "AKIAIOSFODNN7EXAMPLE",
-  secret_key: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+  access_key: ACCESS_KEY,
+  secret_key: SECRET_KEY,
   region: "eu-west-1",
 };
 
@@ -79,7 +83,9 @@ describe("AmazonSesAdapter", () => {
       expect(headers["X-Amz-Date"]).toMatch(/^\d{8}T\d{6}Z$/);
       expect(headers["X-Amz-Content-Sha256"]).toMatch(/^[0-9a-f]{64}$/);
       expect(headers.Authorization).toMatch(
-        /^AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE\/\d{8}\/eu-west-1\/ses\/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
+        new RegExp(
+          `^AWS4-HMAC-SHA256 Credential=${ACCESS_KEY}/\\d{8}/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$`,
+        ),
       );
 
       const body = JSON.parse(init.body as string);
@@ -178,8 +184,8 @@ describe("AmazonSesAdapter", () => {
       payload: '{"hello":"world"}',
       region: "eu-west-1",
       service: "ses",
-      accessKey: "AKIAIOSFODNN7EXAMPLE",
-      secretKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+      accessKey: ACCESS_KEY,
+      secretKey: SECRET_KEY,
       amzDate: "20240115T120000Z",
     };
 
@@ -187,7 +193,9 @@ describe("AmazonSesAdapter", () => {
       const { authorization } = await signSigV4Request(BASE_REQUEST);
 
       expect(authorization).toMatch(
-        /^AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE\/20240115\/eu-west-1\/ses\/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
+        new RegExp(
+          `^AWS4-HMAC-SHA256 Credential=${ACCESS_KEY}/20240115/eu-west-1/ses/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$`,
+        ),
       );
     });
 

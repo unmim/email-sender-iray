@@ -9,6 +9,7 @@ import {
   serializeAttachmentProviderAllowlist,
 } from "@/lib/attachments/policy";
 import type { AiImageAttachment } from "@/lib/attachments/types";
+import { fakeStripeSecretKey } from "../../../helpers/fake-keys";
 
 const VISION_BUILTIN = "@cf/meta/llama-3.2-11b-vision-instruct";
 const TEXT_BUILTIN = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
@@ -32,9 +33,9 @@ describe("parseAttachmentProviderAllowlist", () => {
   });
 
   it("drops unknown providers and non-string entries", () => {
-    expect(parseAttachmentProviderAllowlist('["openai","sk_live_secret",42,null]')).toEqual([
-      "openai",
-    ]);
+    expect(
+      parseAttachmentProviderAllowlist(`["openai","${fakeStripeSecretKey("unknown")}",42,null]`),
+    ).toEqual(["openai"]);
   });
 
   it("removes duplicates while preserving order", () => {

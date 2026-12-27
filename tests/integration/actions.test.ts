@@ -3,6 +3,7 @@ import { drizzle, DrizzleD1Database } from "drizzle-orm/d1";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
+import { fakeApiKeyPrefix } from "../helpers/fake-keys";
 
 let db: DrizzleD1Database<typeof schema>;
 
@@ -240,7 +241,7 @@ describe("api-keys actions (DB-level)", () => {
   it("create: inserts API key with hash", async () => {
     const s = db._.fullSchema;
     const org = await createTestOrg();
-    const keyPrefix = "sk_live_abc123";
+    const keyPrefix = fakeApiKeyPrefix("abc123");
     const keyHash = "sha256-hash-value";
 
     const [key] = await db
@@ -271,7 +272,7 @@ describe("api-keys actions (DB-level)", () => {
       .values({
         organizationId: org.id,
         name: "Revoke Test",
-        keyPrefix: "sk_live_revoke",
+        keyPrefix: fakeApiKeyPrefix("revoke"),
         keyHash: "revoke-hash",
         createdAt: now(),
       })
@@ -294,14 +295,14 @@ describe("api-keys actions (DB-level)", () => {
       {
         organizationId: org.id,
         name: "Key 1",
-        keyPrefix: "sk_live_k1",
+        keyPrefix: fakeApiKeyPrefix("k1"),
         keyHash: "hash-k1",
         createdAt: now(),
       },
       {
         organizationId: org.id,
         name: "Key 2",
-        keyPrefix: "sk_live_k2",
+        keyPrefix: fakeApiKeyPrefix("k2"),
         keyHash: "hash-k2",
         createdAt: now(),
       },

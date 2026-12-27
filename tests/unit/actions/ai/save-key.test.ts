@@ -19,6 +19,9 @@ import { recordAudit } from "@/actions/_lib/audit";
 import { encrypt } from "@/lib/encryption";
 import { saveAiApiKey, deleteAiApiKey } from "@/actions/ai/save-key";
 import { aiProviderKeys } from "@/lib/db/schema";
+import { fakeGenericApiKey, fakeOpenAiApiKey } from "../../../helpers/fake-keys";
+
+const PROVIDER_KEY = fakeGenericApiKey("provider");
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedVerifyMembership = vi.mocked(verifyOrganizationMembership);
@@ -83,11 +86,11 @@ describe("saveAiApiKey", () => {
       const result = await saveAiApiKey({
         organizationId: "org_001",
         provider,
-        apiKey: "provider-test-key-123456",
+        apiKey: PROVIDER_KEY,
       });
 
       expect(result).toEqual({ saved: true });
-      expect(mockedEncrypt).toHaveBeenCalledWith("provider-test-key-123456");
+      expect(mockedEncrypt).toHaveBeenCalledWith(PROVIDER_KEY);
       const payload = values.mock.calls[0]?.[0] as {
         organizationId: string;
         provider: string;
@@ -95,7 +98,7 @@ describe("saveAiApiKey", () => {
       };
       expect(payload.organizationId).toBe("org_001");
       expect(payload.provider).toBe(provider);
-      expect(payload.encryptedApiKey).not.toContain("provider-test-key-123456");
+      expect(payload.encryptedApiKey).not.toContain(PROVIDER_KEY);
       expect(mockedRecordAudit).toHaveBeenCalledWith(
         expect.objectContaining({ action: "ai_key.saved" }),
       );
@@ -108,7 +111,7 @@ describe("saveAiApiKey", () => {
     const result = await saveAiApiKey({
       organizationId: "org_001",
       provider: "openai",
-      apiKey: "sk-rotated-key-987654321",
+      apiKey: fakeOpenAiApiKey("rotated"),
     });
 
     expect(result).toEqual({ saved: true });
@@ -125,7 +128,7 @@ describe("saveAiApiKey", () => {
 
     for (const provider of ["builtin", "deepseek", ""]) {
       await expect(
-        saveAiApiKey({ organizationId: "org_001", provider, apiKey: "provider-test-key-123456" }),
+        saveAiApiKey({ organizationId: "org_001", provider, apiKey: PROVIDER_KEY }),
       ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     }
     expect(mockedEncrypt).not.toHaveBeenCalled();
@@ -143,7 +146,7 @@ describe("saveAiApiKey", () => {
       saveAiApiKey({
         organizationId: "org_001",
         provider: "openai",
-        apiKey: "provider-test-key-123456",
+        apiKey: PROVIDER_KEY,
       }),
     ).rejects.toMatchObject({ statusCode: 403 });
   });

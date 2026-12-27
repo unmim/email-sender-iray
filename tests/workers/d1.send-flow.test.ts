@@ -6,6 +6,7 @@ import * as schema from "@/lib/db/schema";
 import { initEncryption, encrypt } from "@/lib/encryption";
 import { processMessage } from "@/lib/send-engine";
 import { createEmailMessageInternal } from "@/lib/services/db";
+import { fakeMailgunApiKey, fakeResendApiKey } from "../helpers/fake-keys";
 
 const TEST_KEY = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
 
@@ -86,7 +87,9 @@ describe("Send flow (send-engine + Resend adapter)", () => {
       createdAt: now,
     });
 
-    const encryptedCreds = await encrypt(JSON.stringify({ api_key: "re_test_key" }));
+    const encryptedCreds = await encrypt(
+      JSON.stringify({ api_key: fakeResendApiKey("send-flow") }),
+    );
     const [ep] = await db
       .insert(schema.emailProviders)
       .values({
@@ -124,7 +127,7 @@ describe("Send flow (send-engine + Resend adapter)", () => {
     });
 
     const mailgunCreds = await encrypt(
-      JSON.stringify({ api_key: "mg_test_key", domain: "resend.dev" }),
+      JSON.stringify({ api_key: fakeMailgunApiKey("send-flow"), domain: "resend.dev" }),
     );
     const [mailgun] = await db
       .insert(schema.emailProviders)
@@ -142,7 +145,7 @@ describe("Send flow (send-engine + Resend adapter)", () => {
       })
       .returning();
 
-    const resendCreds = await encrypt(JSON.stringify({ api_key: "re_test_key" }));
+    const resendCreds = await encrypt(JSON.stringify({ api_key: fakeResendApiKey("send-flow") }));
     const [resend] = await db
       .insert(schema.emailProviders)
       .values({

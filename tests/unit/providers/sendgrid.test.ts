@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SendGridAdapter } from "@/lib/providers/sendgrid";
+import { fakeSendGridApiKey } from "../../helpers/fake-keys";
 
 const adapter = new SendGridAdapter();
 
-const CREDENTIALS = { api_key: "SG.test-key" };
+const CREDENTIALS = { api_key: fakeSendGridApiKey("provider") };
 
 const BASE_PARAMS = {
   from: "Acme <onboarding@acme.dev>",
@@ -67,7 +68,7 @@ describe("SendGridAdapter", () => {
       expect(init.method).toBe("POST");
 
       const headers = init.headers as Record<string, string>;
-      expect(headers.Authorization).toBe("Bearer SG.test-key");
+      expect(headers.Authorization).toBe(`Bearer ${CREDENTIALS.api_key}`);
       expect(headers["Content-Type"]).toBe("application/json");
 
       const body = JSON.parse(init.body as string);

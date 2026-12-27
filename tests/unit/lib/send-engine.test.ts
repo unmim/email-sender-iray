@@ -87,6 +87,7 @@ import {
 } from "@/lib/provider-quota";
 import { processMessage } from "@/lib/send-engine";
 import type { EmailProviderWithHealth, ProviderAdapter } from "@/lib/providers/types";
+import { fakeResendApiKey } from "../../helpers/fake-keys";
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedDecryptCredentials = vi.mocked(decryptCredentials);
@@ -232,7 +233,7 @@ describe("processMessage", () => {
     mockedClaimMessage.mockResolvedValue({ ...MESSAGE, status: "sending" });
     mockedIsFromDomainRegistered.mockResolvedValue(true);
     mockedCheckSuppressions.mockResolvedValue([]);
-    mockedDecryptCredentials.mockResolvedValue({ api_key: "re_test" });
+    mockedDecryptCredentials.mockResolvedValue({ api_key: fakeResendApiKey("send-engine") });
     mockedGetAdapter.mockReturnValue(FAKE_ADAPTER);
     (FAKE_ADAPTER.send as ReturnType<typeof vi.fn>).mockResolvedValue(SUCCESS_RESULT);
     mockedCreateSendAttempt.mockResolvedValue({} as never);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { fakeStripeSecretKey } from "../../../../../../helpers/fake-keys";
 
 vi.mock("@/lib/api-keys", () => ({
   verifyApiKey: vi.fn(),
@@ -40,7 +41,7 @@ const VERIFIED_KEY = {
 function buildRequest(): NextRequest {
   return new NextRequest("http://localhost:3000/api/v1/schedules/msg_001/cancel", {
     method: "POST",
-    headers: { authorization: "Bearer sk_live_testkey123" },
+    headers: { authorization: `Bearer ${fakeStripeSecretKey("v1")}` },
   });
 }
 

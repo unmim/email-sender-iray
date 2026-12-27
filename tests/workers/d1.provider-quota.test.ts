@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { initEncryption, encrypt } from "@/lib/encryption";
 import { processMessage } from "@/lib/send-engine";
+import { fakeResendApiKey } from "../helpers/fake-keys";
 import {
   buildProviderQuotaWindows,
   getProviderQuotaUsage,
@@ -113,7 +114,7 @@ describe("Per-connection send quotas (real D1)", () => {
     dailyLimit?: number | null;
     monthlyLimit?: number | null;
   }): Promise<void> {
-    const encryptedCreds = await encrypt(JSON.stringify({ api_key: "re_test_key" }));
+    const encryptedCreds = await encrypt(JSON.stringify({ api_key: fakeResendApiKey("quota") }));
     await db.insert(schema.emailProviders).values({
       id: options.id,
       organizationId: TEST_ORG.id,

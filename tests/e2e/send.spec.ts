@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import { createOrgViaUi, eventually, fillStable, signupAndReachDashboard } from "./helpers";
+import { fakeResendApiKey, fakeStripeSecretKey } from "../helpers/fake-keys";
 
 test.setTimeout(180_000);
 
@@ -19,7 +20,7 @@ test.describe("POST /api/v1/send authentication", () => {
 
   test("returns 401 with an invalid API key", async ({ request }) => {
     const response = await request.post("/api/v1/send", {
-      headers: { Authorization: "Bearer sk_live_invalid00000000000000000000" },
+      headers: { Authorization: `Bearer ${fakeStripeSecretKey("invalid")}` },
       data: {
         from: "sender@example.com",
         to: ["recipient@example.com"],
@@ -66,7 +67,7 @@ test.describe("Provisioned send flow", () => {
       const modal = page.locator("div.fixed.inset-0.z-50");
       await modal.locator("select").selectOption({ label: "Resend" }, { timeout: 15000 });
       await fillStable(modal.getByPlaceholder("My Account"), "E2E Resend");
-      await fillStable(modal.getByPlaceholder("re_..."), "re_e2e_fake_key_for_testing");
+      await fillStable(modal.getByPlaceholder("re_..."), fakeResendApiKey("e2e"));
       await modal.getByRole("button", { name: "Add Provider" }).click({ timeout: 15000 });
       await expect(page.getByText("E2E Resend")).toBeVisible({ timeout: 15000 });
     });

@@ -19,13 +19,14 @@ import {
   setPaddleEventOrganization,
 } from "@/lib/services/paddle";
 import { processPaddleEvent } from "@/lib/paddle/events";
+import { fakeWebhookSecret } from "../../../../helpers/fake-keys";
 
 const mockedRecord = vi.mocked(recordPaddleEventInternal);
 const mockedMark = vi.mocked(markPaddleEventInternal);
 const mockedSetOrg = vi.mocked(setPaddleEventOrganization);
 const mockedProcess = vi.mocked(processPaddleEvent);
 
-const SECRET = "whsec_test_secret_1234";
+const SECRET = fakeWebhookSecret("paddle");
 const NOW = Date.now();
 
 const EVENT = {
@@ -95,7 +96,7 @@ describe("POST /api/webhooks/paddle", () => {
 
   it("rejects an invalid signature with 401 and does not record", async () => {
     const body = JSON.stringify(EVENT);
-    const request = await buildSignedRequest(body, "whsec_wrong_secret");
+    const request = await buildSignedRequest(body, fakeWebhookSecret("wrong"));
 
     const res = await POST(request);
 

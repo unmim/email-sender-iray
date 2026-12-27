@@ -7,10 +7,11 @@ import { apiKeys } from "@/lib/db/schema";
 import { verifyApiKey, requireScope, type VerifiedApiKey } from "@/lib/api-keys";
 import { sha256Hex } from "@/lib/crypto";
 import { AuthenticationError, AuthorizationError } from "@/domain/errors";
+import { fakeStripeSecretKey } from "../../helpers/fake-keys";
 
 const mockedGetDb = vi.mocked(getDb);
 
-const KEY = "sk_live_test_key_123";
+const KEY = fakeStripeSecretKey("stored");
 
 function mockSelectKey(
   record: {

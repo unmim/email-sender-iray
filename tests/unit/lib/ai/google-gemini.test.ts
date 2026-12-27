@@ -3,9 +3,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { googleGeminiAdapter } from "@/lib/ai/google-gemini";
 import { AiProviderError } from "@/lib/ai/types";
 import { AI_GENERATION_TIMEOUT_MS } from "@/lib/ai/config";
+import { fakeGoogleApiKey } from "../../../helpers/fake-keys";
 
 const MODEL = "gemini-3.5-flash-lite";
-const API_KEY = "test-key-123";
+const API_KEY = fakeGoogleApiKey("gemini");
 
 function input(maxOutputTokens = 55) {
   return {
@@ -241,7 +242,7 @@ describe("googleGeminiAdapter", () => {
   });
 
   it("never exposes the API key in any thrown provider error", async () => {
-    const secret = "AIzaSuperSecretByokKey123";
+    const secret = fakeGoogleApiKey("byok-secret");
     stubFetch(
       async () =>
         new Response(

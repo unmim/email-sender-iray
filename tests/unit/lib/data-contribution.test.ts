@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { fakeStripeSecretKey } from "../../helpers/fake-keys";
 import {
   CURRENT_CONSENT_VERSION,
   EXCLUDED_DATA_CATEGORIES,
@@ -105,7 +106,7 @@ describe("excluded data", () => {
       fromDomain: "example.com",
       subject: "Hello",
       htmlBody: "<h1>Secret content</h1>",
-      api_keys: "sk_live_xxx",
+      api_keys: fakeStripeSecretKey("stripped"),
       provider_credentials: "encrypted-blob",
     });
     expect(picked).toEqual({ fromDomain: "example.com", subject: "Hello" });

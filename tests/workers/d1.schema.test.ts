@@ -3,6 +3,7 @@ import { drizzle, DrizzleD1Database } from "drizzle-orm/d1";
 import { eq, and, desc } from "drizzle-orm";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import * as schema from "@/lib/db/schema";
+import { fakeApiKeyPrefix } from "../helpers/fake-keys";
 
 let db: DrizzleD1Database<typeof schema>;
 
@@ -192,7 +193,7 @@ describe("D1 Schema CRUD", () => {
         organizationId: TEST_ORG.id,
         name: "Test Key",
         environment: "live",
-        keyPrefix: "sk_live_abc",
+        keyPrefix: fakeApiKeyPrefix("abc"),
         keyHash: "hash_abc123",
         scopes: '["send"]',
         createdAt: now,
@@ -210,7 +211,7 @@ describe("D1 Schema CRUD", () => {
         organizationId: TEST_ORG.id,
         name: "Key 1",
         environment: "live",
-        keyPrefix: "sk_live_abc",
+        keyPrefix: fakeApiKeyPrefix("abc"),
         keyHash: "hash_unique",
         scopes: '["send"]',
         createdAt: now,
@@ -231,7 +232,7 @@ describe("D1 Schema CRUD", () => {
         organizationId: TEST_ORG.id,
         name: "Revoke Me",
         environment: "live",
-        keyPrefix: "sk_live_xyz",
+        keyPrefix: fakeApiKeyPrefix("xyz"),
         keyHash: "hash_xyz",
         scopes: '["send"]',
         createdAt: now,

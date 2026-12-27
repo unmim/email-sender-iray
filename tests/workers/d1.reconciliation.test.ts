@@ -6,6 +6,7 @@ import * as schema from "@/lib/db/schema";
 import { initEncryption, encrypt } from "@/lib/encryption";
 import { reconcilePendingMessages } from "@/lib/reconciliation/resolve";
 import { buildProviderQuotaWindows, reserveProviderQuota } from "@/lib/provider-quota";
+import { fakeResendApiKey } from "../helpers/fake-keys";
 
 const TEST_KEY = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
 
@@ -73,7 +74,9 @@ describe("Reconciliation (real D1)", () => {
     await db.insert(schema.organizations).values(TEST_ORG);
     await db.insert(schema.providerCatalog).values(RESEND_CATALOG);
 
-    const encryptedCreds = await encrypt(JSON.stringify({ api_key: "re_test_key" }));
+    const encryptedCreds = await encrypt(
+      JSON.stringify({ api_key: fakeResendApiKey("reconciliation") }),
+    );
     await db.insert(schema.emailProviders).values({
       id: PROVIDER_ID,
       organizationId: TEST_ORG.id,

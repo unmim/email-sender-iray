@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { fetchResendDomainRecords } from "@/lib/domain-verification/provider-records/resend";
+import { fakeResendApiKey } from "../../../../helpers/fake-keys";
+
+const API_KEY = fakeResendApiKey("domain");
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return {
@@ -40,7 +43,7 @@ describe("fetchResendDomainRecords", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await fetchResendDomainRecords("example.com", { api_key: "re_test" });
+    const result = await fetchResendDomainRecords("example.com", { api_key: API_KEY });
 
     expect(result.supported).toBe(true);
     expect(result.records).toEqual([
@@ -55,7 +58,7 @@ describe("fetchResendDomainRecords", () => {
 
     const [listUrl, listInit] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(listUrl).toBe("https://api.resend.com/domains");
-    expect((listInit.headers as Record<string, string>).Authorization).toBe("Bearer re_test");
+    expect((listInit.headers as Record<string, string>).Authorization).toBe(`Bearer ${API_KEY}`);
 
     const [detailUrl] = fetchMock.mock.calls[1] as [string];
     expect(detailUrl).toBe("https://api.resend.com/domains/dom_1");
@@ -86,7 +89,7 @@ describe("fetchResendDomainRecords", () => {
         ),
     );
 
-    const result = await fetchResendDomainRecords("example.com", { api_key: "re_test" });
+    const result = await fetchResendDomainRecords("example.com", { api_key: API_KEY });
 
     expect(result.records.map((record) => record.name)).toEqual([
       "send.example.com",
@@ -115,7 +118,7 @@ describe("fetchResendDomainRecords", () => {
         ),
     );
 
-    const result = await fetchResendDomainRecords("example.com", { api_key: "re_test" });
+    const result = await fetchResendDomainRecords("example.com", { api_key: API_KEY });
 
     expect(result.records).toEqual([]);
     expect(result.instructions).toContain("did not report any TXT or CNAME records");
@@ -124,7 +127,7 @@ describe("fetchResendDomainRecords", () => {
   it("tells the operator to add the domain when it is not in the account yet", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ data: [] })));
 
-    const result = await fetchResendDomainRecords("example.com", { api_key: "re_test" });
+    const result = await fetchResendDomainRecords("example.com", { api_key: API_KEY });
 
     expect(result.supported).toBe(true);
     expect(result.records).toEqual([]);
@@ -140,7 +143,7 @@ describe("fetchResendDomainRecords", () => {
   it("throws when the Resend API answers with an error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, false, 401)));
 
-    await expect(fetchResendDomainRecords("example.com", { api_key: "re_test" })).rejects.toThrow(
+    await expect(fetchResendDomainRecords("example.com", { api_key: API_KEY })).rejects.toThrow(
       "Resend returned 401",
     );
   });

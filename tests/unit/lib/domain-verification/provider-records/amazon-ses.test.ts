@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { fetchSesDomainRecords } from "@/lib/domain-verification/provider-records/amazon-ses";
+import { fakeAwsAccessKeyId, fakeAwsSecretAccessKey } from "../../../../helpers/fake-keys";
+
+const ACCESS_KEY = fakeAwsAccessKeyId("ses");
+const SECRET_KEY = fakeAwsSecretAccessKey("ses");
 
 const CREDENTIALS = {
-  access_key: "AKIAIOSFODNN7EXAMPLE",
-  secret_key: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+  access_key: ACCESS_KEY,
+  secret_key: SECRET_KEY,
   region: "eu-west-1",
 };
 
@@ -70,9 +74,9 @@ describe("fetchSesDomainRecords", () => {
     expect(url).toBe("https://email.eu-west-1.amazonaws.com/v2/email/identities/example.com");
     expect(init.method).toBe("GET");
     const headers = init.headers as Record<string, string>;
-    expect(
-      headers.Authorization?.startsWith("AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/"),
-    ).toBe(true);
+    expect(headers.Authorization?.startsWith(`AWS4-HMAC-SHA256 Credential=${ACCESS_KEY}/`)).toBe(
+      true,
+    );
     expect(headers["X-Amz-Content-Sha256"]).toBe(
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     );

@@ -3,6 +3,7 @@ import { drizzle, DrizzleD1Database } from "drizzle-orm/d1";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
+import { fakeApiKeyPrefix } from "../helpers/fake-keys";
 
 let db: DrizzleD1Database<typeof schema>;
 
@@ -228,7 +229,7 @@ describe("api_keys table schema", () => {
       .values({
         organizationId: org!.id,
         name: "Production Key",
-        keyPrefix: "sk_live_abc123",
+        keyPrefix: fakeApiKeyPrefix("abc123"),
         keyHash: "hash-of-key",
         scopes: JSON.stringify(["send", "read"]),
         createdAt: now(),
@@ -237,7 +238,7 @@ describe("api_keys table schema", () => {
 
     expect(key).toBeDefined();
     expect(key!.name).toBe("Production Key");
-    expect(key!.keyPrefix).toBe("sk_live_abc123");
+    expect(key!.keyPrefix).toBe(fakeApiKeyPrefix("abc123"));
     expect(key!.scopes).toBe(JSON.stringify(["send", "read"]));
     expect(key!.environment).toBe("live");
     expect(key!.revokedAt).toBeNull();
@@ -253,7 +254,7 @@ describe("api_keys table schema", () => {
     await db.insert(s.apiKeys).values({
       organizationId: org!.id,
       name: "Key 1",
-      keyPrefix: "sk_live_a",
+      keyPrefix: fakeApiKeyPrefix("a"),
       keyHash: "same-hash",
       createdAt: now(),
     });
@@ -262,7 +263,7 @@ describe("api_keys table schema", () => {
       db.insert(s.apiKeys).values({
         organizationId: org!.id,
         name: "Key 2",
-        keyPrefix: "sk_live_b",
+        keyPrefix: fakeApiKeyPrefix("b"),
         keyHash: "same-hash",
         createdAt: now(),
       }),
@@ -286,7 +287,7 @@ describe("api_keys table schema", () => {
       .values({
         organizationId: org!.id,
         name: "No Scopes Key",
-        keyPrefix: "sk_live_c",
+        keyPrefix: fakeApiKeyPrefix("c"),
         keyHash: "hash-c",
         createdAt: now(),
       })

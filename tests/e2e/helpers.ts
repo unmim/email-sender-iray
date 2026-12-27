@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { fakeResendApiKey } from "../helpers/fake-keys";
 
 const STEP_TIMEOUT_MS = 15000;
 const SETUP_STEP_TIMEOUT_MS = 30000;
@@ -164,7 +165,7 @@ export async function addProviderViaUi(page: Page): Promise<void> {
       },
     );
     await fillStable(modal.getByPlaceholder("My Account"), "E2E Resend");
-    await fillStable(modal.getByPlaceholder("re_..."), "re_e2e_fake_key_for_testing");
+    await fillStable(modal.getByPlaceholder("re_..."), fakeResendApiKey("e2e"));
     await modal
       .getByRole("button", { name: "Add Provider" })
       .click({ timeout: SETUP_STEP_TIMEOUT_MS });

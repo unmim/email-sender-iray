@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Smtp2GoAdapter } from "@/lib/providers/smtp2go";
+import { fakeSmtp2goApiKey } from "../../helpers/fake-keys";
 
 const adapter = new Smtp2GoAdapter();
 
-const CREDENTIALS = { api_key: "api-TEST_KEY_123" };
+const CREDENTIALS = { api_key: fakeSmtp2goApiKey("provider") };
 
 const BASE_PARAMS = {
   from: "Acme <onboarding@acme.dev>",
@@ -65,7 +66,7 @@ describe("Smtp2GoAdapter", () => {
       expect(init.method).toBe("POST");
 
       const headers = init.headers as Record<string, string>;
-      expect(headers["X-Smtp2go-Api-Key"]).toBe("api-TEST_KEY_123");
+      expect(headers["X-Smtp2go-Api-Key"]).toBe(CREDENTIALS.api_key);
       expect(headers["Content-Type"]).toBe("application/json");
     });
 

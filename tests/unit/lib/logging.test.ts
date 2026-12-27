@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logError, logInfo, logWarn, redactSensitiveText, safeErrorMessage } from "@/lib/logging";
+import { fakeStripeSecretKey } from "../../helpers/fake-keys";
+
+const REDACTED_KEY = fakeStripeSecretKey("redacted");
 
 interface LogRecord {
   level: string;
@@ -20,7 +23,7 @@ describe("redactSensitiveText", () => {
     const input = [
       "proxy Bearer abc.def-123",
       "Authorization: Basic Zm9vYmFy",
-      "key sk_live_1234567890abcdef",
+      `key ${REDACTED_KEY}`,
       "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature123",
       "hex 0123456789abcdef0123456789abcdef0123456789abcdef",
       "mail user@example.com",
@@ -33,7 +36,7 @@ describe("redactSensitiveText", () => {
 
     expect(redacted).not.toContain("abc.def-123");
     expect(redacted).not.toContain("Zm9vYmFy");
-    expect(redacted).not.toContain("sk_live_1234567890abcdef");
+    expect(redacted).not.toContain(REDACTED_KEY);
     expect(redacted).not.toContain("eyJhbGciOiJIUzI1NiJ9");
     expect(redacted).not.toContain("0123456789abcdef0123456789abcdef");
     expect(redacted).not.toContain("user@example.com");

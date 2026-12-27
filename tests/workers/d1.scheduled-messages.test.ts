@@ -7,6 +7,7 @@ import { PLANS_SEED } from "@/lib/plans-data";
 import { initEncryption, encrypt } from "@/lib/encryption";
 import { processScheduledMessages } from "@/lib/scheduled-messages";
 import { createOneTimeSchedule } from "@/lib/scheduling/create-one-time-schedule";
+import { fakeBrevoApiKey, fakeResendApiKey } from "../helpers/fake-keys";
 
 const TEST_KEY = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
 
@@ -128,7 +129,9 @@ describe("Scheduled message execution (real D1)", () => {
       createdAt: now,
     });
 
-    const encryptedCredentials = await encrypt(JSON.stringify({ api_key: "re_test_key" }));
+    const encryptedCredentials = await encrypt(
+      JSON.stringify({ api_key: fakeResendApiKey("scheduled") }),
+    );
     const [provider] = await db
       .insert(schema.emailProviders)
       .values({
@@ -159,7 +162,9 @@ describe("Scheduled message execution (real D1)", () => {
   async function seedBrevoProvider(priority = 50): Promise<string> {
     await db.insert(schema.providerCatalog).values(BREVO_CATALOG);
 
-    const encryptedCredentials = await encrypt(JSON.stringify({ api_key: "xkeysib-brevo" }));
+    const encryptedCredentials = await encrypt(
+      JSON.stringify({ api_key: fakeBrevoApiKey("scheduled") }),
+    );
     const [provider] = await db
       .insert(schema.emailProviders)
       .values({

@@ -74,6 +74,7 @@ import {
 import { buildProviderDownPayload, publishEmailEvent } from "@/lib/webhooks/fan-out";
 import { getOrgPlanLimits, isUnlimited } from "@/lib/plan-limits";
 import { processMessage } from "@/lib/send-engine";
+import { fakeResendApiKey } from "../../helpers/fake-keys";
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedDecrypt = vi.mocked(decryptCredentials);
@@ -168,7 +169,7 @@ describe("processMessage provider.down trigger", () => {
     };
     mockedGetDb.mockReturnValue(chain as unknown as ReturnType<typeof getDb>);
 
-    mockedDecrypt.mockResolvedValue({ api_key: "re_test" });
+    mockedDecrypt.mockResolvedValue({ api_key: fakeResendApiKey("provider-down") });
     mockedGetAdapter.mockReturnValue(FAKE_ADAPTER);
     // FAKE_ADAPTER.send is already a vi.fn() mock, configure it:
     FAKE_ADAPTER.send.mockResolvedValue(SUCCESS_RESULT);

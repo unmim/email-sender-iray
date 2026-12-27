@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { eq, and } from "drizzle-orm";
+import { fakeApiKeyPrefix } from "../helpers/fake-keys";
 import { createD1Db } from "@/lib/db/d1-client";
 import {
   emailProviders,
@@ -104,7 +105,7 @@ async function seedRowPairs(): Promise<void> {
       organizationId: ORG_A,
       name: "A Key",
       environment: "live",
-      keyPrefix: "sk_live_iso_a",
+      keyPrefix: fakeApiKeyPrefix("iso_a"),
       keyHash: "hash_iso_a",
       scopes: '["send"]',
       lastUsedAt: null,
@@ -116,7 +117,7 @@ async function seedRowPairs(): Promise<void> {
       organizationId: ORG_B,
       name: "B Key",
       environment: "live",
-      keyPrefix: "sk_live_iso_b",
+      keyPrefix: fakeApiKeyPrefix("iso_b"),
       keyHash: "hash_iso_b",
       scopes: '["send"]',
       lastUsedAt: null,

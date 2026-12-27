@@ -6,6 +6,7 @@ import * as schema from "@/lib/db/schema";
 import { initEncryption, encrypt } from "@/lib/encryption";
 import { processMessage } from "@/lib/send-engine";
 import { resolveRouting } from "@/lib/routing";
+import { fakeBrevoApiKey, fakeResendApiKey } from "../helpers/fake-keys";
 
 const TEST_KEY = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
 
@@ -113,7 +114,9 @@ describe("Routing rules (resolveRouting + send engine, real D1)", () => {
         organizationId: TEST_ORG.id,
         providerId: RESEND_CATALOG.id,
         displayName: "Resend Prod",
-        encryptedCredentials: await encrypt(JSON.stringify({ api_key: "re_test_key" })),
+        encryptedCredentials: await encrypt(
+          JSON.stringify({ api_key: fakeResendApiKey("routing") }),
+        ),
         isEnabled: true,
         priority: 20,
         costOverrideMicros: null,
@@ -129,7 +132,9 @@ describe("Routing rules (resolveRouting + send engine, real D1)", () => {
         organizationId: TEST_ORG.id,
         providerId: BREVO_CATALOG.id,
         displayName: "Brevo Prod",
-        encryptedCredentials: await encrypt(JSON.stringify({ api_key: "xkeysib-test_key" })),
+        encryptedCredentials: await encrypt(
+          JSON.stringify({ api_key: fakeBrevoApiKey("routing") }),
+        ),
         isEnabled: true,
         priority: 10,
         costOverrideMicros: null,

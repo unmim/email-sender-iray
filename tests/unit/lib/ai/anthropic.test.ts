@@ -3,9 +3,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { anthropicAdapter } from "@/lib/ai/anthropic";
 import { AiProviderError } from "@/lib/ai/types";
 import { AI_ANTHROPIC_VERSION, AI_GENERATION_TIMEOUT_MS } from "@/lib/ai/config";
+import { fakeAnthropicApiKey } from "../../../helpers/fake-keys";
 
 const MODEL = "claude-haiku-5-5";
-const API_KEY = "sk-ant-test-key-123";
+const API_KEY = fakeAnthropicApiKey("anthropic");
 
 function input(maxOutputTokens = 55) {
   return {

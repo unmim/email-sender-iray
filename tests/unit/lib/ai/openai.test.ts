@@ -3,9 +3,10 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { openAiAdapter } from "@/lib/ai/openai";
 import { AiProviderError } from "@/lib/ai/types";
 import { AI_GENERATION_TIMEOUT_MS } from "@/lib/ai/config";
+import { fakeOpenAiApiKey } from "../../../helpers/fake-keys";
 
 const MODEL = "gpt-6-luna";
-const API_KEY = "sk-openai-test-key-123";
+const API_KEY = fakeOpenAiApiKey("openai");
 
 function input(maxOutputTokens = 55) {
   return {

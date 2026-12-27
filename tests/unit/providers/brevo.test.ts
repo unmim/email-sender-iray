@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { BrevoAdapter } from "@/lib/providers/brevo";
+import { fakeBrevoApiKey } from "../../helpers/fake-keys";
 
 const adapter = new BrevoAdapter();
 
-const CREDENTIALS = { api_key: "xkeysib-test_key_123" };
+const CREDENTIALS = { api_key: fakeBrevoApiKey("provider") };
 
 const BASE_PARAMS = {
   from: "Acme <onboarding@acme.dev>",
@@ -70,7 +71,7 @@ describe("BrevoAdapter", () => {
       expect(init.method).toBe("POST");
 
       const headers = init.headers as Record<string, string>;
-      expect(headers["api-key"]).toBe("xkeysib-test_key_123");
+      expect(headers["api-key"]).toBe(CREDENTIALS.api_key);
       expect(headers["Content-Type"]).toBe("application/json");
     });
 

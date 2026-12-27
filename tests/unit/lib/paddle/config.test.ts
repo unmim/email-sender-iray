@@ -10,6 +10,7 @@ import {
   getPaddleApiKey,
   getPaddleWebhookSecret,
 } from "@/lib/paddle/config";
+import { fakePaddleApiKey, fakeWebhookSecret } from "../../../helpers/fake-keys";
 
 beforeEach(() => {
   env.PADDLE_ENVIRONMENT = undefined;
@@ -69,8 +70,8 @@ describe("getPaddleApiKey", () => {
   });
 
   it("returns the configured key", () => {
-    env.PADDLE_API_KEY = "sk_test_123";
-    expect(getPaddleApiKey()).toBe("sk_test_123");
+    env.PADDLE_API_KEY = fakePaddleApiKey("config");
+    expect(getPaddleApiKey()).toBe(fakePaddleApiKey("config"));
   });
 });
 
@@ -80,7 +81,7 @@ describe("getPaddleWebhookSecret", () => {
   });
 
   it("returns the configured secret", () => {
-    env.PADDLE_WEBHOOK_SECRET = "whsec_abc";
-    expect(getPaddleWebhookSecret()).toBe("whsec_abc");
+    env.PADDLE_WEBHOOK_SECRET = fakeWebhookSecret("config");
+    expect(getPaddleWebhookSecret()).toBe(fakeWebhookSecret("config"));
   });
 });

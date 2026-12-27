@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { fakeStripeSecretKey } from "../../../../helpers/fake-keys";
 
 vi.mock("@/lib/api-keys", () => ({
   verifyApiKey: vi.fn(),
@@ -86,7 +87,7 @@ function buildRequest(body: unknown, url = "http://localhost:3000/api/v1/schedul
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: "Bearer sk_live_testkey123",
+      authorization: `Bearer ${fakeStripeSecretKey("v1")}`,
     },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
@@ -180,7 +181,7 @@ describe("/api/v1/schedules", () => {
 
     const response = await GET(
       new NextRequest("http://localhost:3000/api/v1/schedules", {
-        headers: { authorization: "Bearer sk_live_testkey123" },
+        headers: { authorization: `Bearer ${fakeStripeSecretKey("v1")}` },
       }),
     );
 

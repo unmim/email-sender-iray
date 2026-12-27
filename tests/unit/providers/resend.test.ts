@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ResendAdapter } from "@/lib/providers/resend";
 import { signStandardWebhooks } from "@/lib/webhooks/standard-webhooks";
+import { fakeResendApiKey } from "../../helpers/fake-keys";
 
 const adapter = new ResendAdapter();
 
-const CREDENTIALS = { api_key: "re_test_key_123" };
+const CREDENTIALS = { api_key: fakeResendApiKey("provider") };
 
 const BASE_PARAMS = {
   from: "Acme <onboarding@resend.dev>",
@@ -68,7 +69,7 @@ describe("ResendAdapter", () => {
       expect(init.method).toBe("POST");
 
       const headers = init.headers as Record<string, string>;
-      expect(headers["Authorization"]).toBe("Bearer re_test_key_123");
+      expect(headers["Authorization"]).toBe(`Bearer ${CREDENTIALS.api_key}`);
       expect(headers["Content-Type"]).toBe("application/json");
     });
 

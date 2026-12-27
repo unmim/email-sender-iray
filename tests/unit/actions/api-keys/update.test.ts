@@ -14,6 +14,7 @@ import { getDb } from "@/lib/db/db";
 import { verifyOrganizationMembership } from "@/lib/services/auth";
 import { recordAudit } from "@/actions/_lib/audit";
 import { updateApiKey } from "@/actions/api-keys/update";
+import { fakeApiKeyPrefix } from "../../../helpers/fake-keys";
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedVerifyMembership = vi.mocked(verifyOrganizationMembership);
@@ -36,7 +37,7 @@ const KEY_ROW = {
   organizationId: "org_001",
   name: "Old Name",
   environment: "live",
-  keyPrefix: "sk_live_abc1234",
+  keyPrefix: fakeApiKeyPrefix("abc1234"),
   keyHash: "hash_abc",
   scopes: '["send"]',
   lastUsedAt: null,

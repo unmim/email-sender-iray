@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { PLANS_SEED } from "@/lib/plans-data";
 import { createOneTimeSchedule } from "@/lib/scheduling/create-one-time-schedule";
+import { fakeApiKeyPrefix } from "../helpers/fake-keys";
 import {
   cancelOneTimeSchedule,
   getOneTimeSchedule,
@@ -110,7 +111,7 @@ describe("public one-time schedule services (real D1)", () => {
       organizationId: FIRST_ORG.id,
       name: "API Schedule Test Key",
       environment: "live",
-      keyPrefix: "sk_live_test",
+      keyPrefix: fakeApiKeyPrefix("test"),
       keyHash: `hash_${crypto.randomUUID()}`,
       scopes: JSON.stringify(["schedules:read", "schedules:write"]),
       createdAt: now,

@@ -24,6 +24,10 @@ import { verifyOrganizationMembership } from "@/lib/services/auth";
 import { encryptCredentials } from "@/lib/provider-credentials";
 import { recordAudit } from "@/actions/_lib/audit";
 import { updateEmailProvider } from "@/actions/email-providers/update";
+import { fakeResendApiKey, fakeWebhookSecret } from "../../../helpers/fake-keys";
+
+const API_KEY = fakeResendApiKey("updated");
+const WEBHOOK_SECRET = fakeWebhookSecret("updated");
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedVerifyMembership = vi.mocked(verifyOrganizationMembership);
@@ -191,10 +195,10 @@ describe("updateEmailProvider", () => {
     await updateEmailProvider({
       id: "ep_001",
       organizationId: "org_001",
-      data: { credentials: { api_key: "re_new_secret" } },
+      data: { credentials: { api_key: API_KEY } },
     });
 
-    expect(mockedEncrypt).toHaveBeenCalledWith({ api_key: "re_new_secret" });
+    expect(mockedEncrypt).toHaveBeenCalledWith({ api_key: API_KEY });
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ encryptedCredentials: "enc_new" }));
   });
 
@@ -238,7 +242,7 @@ describe("updateEmailProvider", () => {
       updateEmailProvider({
         id: "ep_001",
         organizationId: "org_001",
-        data: { credentials: { api_key: "re_new_secret" } },
+        data: { credentials: { api_key: API_KEY } },
       }),
     ).rejects.toMatchObject({
       statusCode: 500,
@@ -253,11 +257,11 @@ describe("updateEmailProvider", () => {
     await updateEmailProvider({
       id: "ep_001",
       organizationId: "org_001",
-      data: { webhookSecret: "whsec_new_signing_secret" },
+      data: { webhookSecret: WEBHOOK_SECRET },
     });
 
     expect(mockedEncrypt).toHaveBeenCalledWith({
-      secret: "whsec_new_signing_secret",
+      secret: WEBHOOK_SECRET,
     });
     expect(set).toHaveBeenCalledWith(
       expect.objectContaining({ encryptedWebhookSecret: "enc_new" }),
@@ -323,7 +327,7 @@ describe("updateEmailProvider", () => {
       updateEmailProvider({
         id: "ep_001",
         organizationId: "org_001",
-        data: { webhookSecret: "whsec_new_signing_secret" },
+        data: { webhookSecret: WEBHOOK_SECRET },
       }),
     ).rejects.toMatchObject({
       statusCode: 500,

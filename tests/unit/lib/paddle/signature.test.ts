@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { verifyPaddleSignature } from "@/lib/paddle/signature";
+import { fakeWebhookSecret } from "../../../helpers/fake-keys";
 
-const SECRET = "whsec_test_secret_1234";
+const SECRET = fakeWebhookSecret("paddle");
 const BODY = JSON.stringify({
   event_id: "evt_001",
   event_type: "subscription.activated",
@@ -60,7 +61,7 @@ describe("verifyPaddleSignature", () => {
   });
 
   it("accepts any h1 during secret rotation", async () => {
-    const oldKey = await hmacHex(`${NOW_SECONDS}:${BODY}`, "whsec_rotating_out_secret");
+    const oldKey = await hmacHex(`${NOW_SECONDS}:${BODY}`, fakeWebhookSecret("rotating-out"));
     const currentKey = await hmacHex(`${NOW_SECONDS}:${BODY}`, SECRET);
     const header = `ts=${NOW_SECONDS};h1=${oldKey};h1=${currentKey}`;
 
@@ -71,8 +72,8 @@ describe("verifyPaddleSignature", () => {
   });
 
   it("rejects when none of the rotated h1 values match", async () => {
-    const staleKey = await hmacHex(`${NOW_SECONDS}:${BODY}`, "whsec_wrong_secret");
-    const otherStaleKey = await hmacHex(`${NOW_SECONDS}:${BODY}`, "whsec_also_wrong");
+    const staleKey = await hmacHex(`${NOW_SECONDS}:${BODY}`, fakeWebhookSecret("wrong"));
+    const otherStaleKey = await hmacHex(`${NOW_SECONDS}:${BODY}`, fakeWebhookSecret("also-wrong"));
     const header = `ts=${NOW_SECONDS};h1=${staleKey};h1=${otherStaleKey}`;
 
     const result = await verifyPaddleSignature(BODY, header, SECRET, {
@@ -103,7 +104,7 @@ describe("verifyPaddleSignature", () => {
   });
 
   it("rejects a signature from a different secret", async () => {
-    const header = await sign(BODY, "whsec_other_secret", NOW_SECONDS);
+    const header = await sign(BODY, fakeWebhookSecret("other"), NOW_SECONDS);
     const result = await verifyPaddleSignature(BODY, header, SECRET, {
       now: NOW,
     });

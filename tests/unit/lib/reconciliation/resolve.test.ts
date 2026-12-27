@@ -38,6 +38,9 @@ import {
   usageLedger,
 } from "@/lib/db/schema";
 import type { EmailMessage, EmailProvider, SendAttempt } from "@/lib/db/schema";
+import { fakeResendApiKey } from "../../../helpers/fake-keys";
+
+const API_KEY = fakeResendApiKey("resolve");
 
 const mockedDecrypt = vi.mocked(decryptCredentials);
 const mockedGetAdapter = vi.mocked(getAdapter);
@@ -232,7 +235,7 @@ describe("reconciliation thresholds", () => {
 describe("reconcilePendingMessages", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mockedDecrypt.mockResolvedValue({ api_key: "re_test_key" });
+    mockedDecrypt.mockResolvedValue({ api_key: API_KEY });
     mockedFetchPlan.mockResolvedValue(null);
   });
 
@@ -335,7 +338,7 @@ describe("reconcilePendingMessages", () => {
       subject: "Server down",
       idempotencyKey: "msg_amb_001",
     });
-    expect(credentialsArg.api_key).toBe("re_test_key");
+    expect(credentialsArg.api_key).toBe(API_KEY);
 
     const attemptInserts = insertInto(inserts, sendAttempts);
     expect(attemptInserts).toHaveLength(1);

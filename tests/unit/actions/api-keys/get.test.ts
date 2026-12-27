@@ -10,6 +10,7 @@ vi.mock("@/lib/services/auth", () => ({
 import { getDb } from "@/lib/db/db";
 import { verifyOrganizationMembership } from "@/lib/services/auth";
 import { getApiKey } from "@/actions/api-keys/get";
+import { fakeApiKeyPrefix } from "../../../helpers/fake-keys";
 
 const mockedGetDb = vi.mocked(getDb);
 const mockedVerifyMembership = vi.mocked(verifyOrganizationMembership);
@@ -31,7 +32,7 @@ const KEY_ROW = {
   organizationId: "org_001",
   name: "CI Key",
   environment: "live",
-  keyPrefix: "sk_live_abc1234",
+  keyPrefix: fakeApiKeyPrefix("abc1234"),
   scopes: '["send","read"]',
   lastUsedAt: null,
   revokedAt: null,

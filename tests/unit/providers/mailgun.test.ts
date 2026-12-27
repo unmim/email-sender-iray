@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MailgunAdapter } from "@/lib/providers/mailgun";
+import { fakeMailgunApiKey } from "../../helpers/fake-keys";
 
 const adapter = new MailgunAdapter();
 
-const CREDENTIALS = { api_key: "key-test123", domain: "mg.acme.dev" };
+const CREDENTIALS = { api_key: fakeMailgunApiKey("provider"), domain: "mg.acme.dev" };
 
 const BASE_PARAMS = {
   from: "Acme <onboarding@acme.dev>",
@@ -47,7 +48,7 @@ describe("MailgunAdapter", () => {
 
       for (const credentials of [
         {},
-        { api_key: "key-test123" },
+        { api_key: CREDENTIALS.api_key },
         { domain: "mg.acme.dev" },
       ] as Record<string, string>[]) {
         const result = await adapter.send(BASE_PARAMS, credentials);
@@ -71,7 +72,7 @@ describe("MailgunAdapter", () => {
       expect(init.method).toBe("POST");
 
       const headers = init.headers as Record<string, string>;
-      expect(headers.Authorization).toBe(`Basic ${btoa("api:key-test123")}`);
+      expect(headers.Authorization).toBe(`Basic ${btoa(`api:${CREDENTIALS.api_key}`)}`);
 
       const form = init.body as FormData;
       expect(form).toBeInstanceOf(FormData);

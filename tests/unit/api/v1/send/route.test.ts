@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
+import { fakeStripeSecretKey } from "../../../../helpers/fake-keys";
 
 vi.mock("@/lib/api-keys", () => ({
   verifyApiKey: vi.fn(),
@@ -75,7 +76,10 @@ const FAKE_MESSAGE: EmailMessage = {
   completedAt: null,
 };
 
-function buildRequest(body: string, authHeader = "Bearer sk_live_testkey123"): NextRequest {
+function buildRequest(
+  body: string,
+  authHeader = `Bearer ${fakeStripeSecretKey("v1")}`,
+): NextRequest {
   return new NextRequest("http://localhost:3000/api/v1/send", {
     method: "POST",
     headers: {
@@ -328,7 +332,7 @@ describe("POST /api/v1/send", () => {
     );
 
     await POST(req);
-    expect(mockedVerifyApiKey).toHaveBeenCalledWith("Bearer sk_live_testkey123");
+    expect(mockedVerifyApiKey).toHaveBeenCalledWith(`Bearer ${fakeStripeSecretKey("v1")}`);
     expect(mockedRequireScope).toHaveBeenCalledWith(VERIFIED_KEY, "send");
   });
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { fakeStripeSecretKey } from "../../../../../helpers/fake-keys";
 
 vi.mock("@/lib/api-keys", () => ({
   verifyApiKey: vi.fn(),
@@ -48,7 +49,7 @@ function buildRequest(body: unknown, headers: Record<string, string> = {}): Next
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: "Bearer sk_live_testkey123",
+      authorization: `Bearer ${fakeStripeSecretKey("v1")}`,
       ...headers,
     },
     body: typeof body === "string" ? body : JSON.stringify(body),

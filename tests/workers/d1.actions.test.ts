@@ -4,6 +4,7 @@ import { eq, and, desc } from "drizzle-orm";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { buildActionContainsFilter } from "@/actions/audit-logs/filter";
+import { fakeApiKeyPrefix } from "../helpers/fake-keys";
 
 let db: DrizzleD1Database<typeof schema>;
 
@@ -161,7 +162,7 @@ describe("Action Functions — DB Layer", () => {
         organizationId: TEST_ORG.id,
         name: "Production Key",
         environment: "live",
-        keyPrefix: "sk_live_abc",
+        keyPrefix: fakeApiKeyPrefix("abc"),
         keyHash: "hash_abc123",
         scopes: '["send"]',
         createdAt: now,
@@ -180,7 +181,7 @@ describe("Action Functions — DB Layer", () => {
           organizationId: TEST_ORG.id,
           name: `Key ${i}`,
           environment: "live",
-          keyPrefix: `sk_live_${i}`,
+          keyPrefix: fakeApiKeyPrefix(`key${i}`),
           keyHash: `hash_${i}`,
           scopes: '["send"]',
           createdAt: now,
@@ -200,7 +201,7 @@ describe("Action Functions — DB Layer", () => {
         organizationId: TEST_ORG.id,
         name: "Revoke Me",
         environment: "live",
-        keyPrefix: "sk_live_revoke",
+        keyPrefix: fakeApiKeyPrefix("revoke"),
         keyHash: "hash_revoke",
         scopes: '["send"]',
         createdAt: now,

@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { fetchSendGridDomainRecords } from "@/lib/domain-verification/provider-records/sendgrid";
+import { fakeSendGridApiKey } from "../../../../helpers/fake-keys";
+
+const API_KEY = fakeSendGridApiKey("domain");
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return {
@@ -46,7 +49,7 @@ describe("fetchSendGridDomainRecords", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await fetchSendGridDomainRecords("mail.example.com", { api_key: "SG.test" });
+    const result = await fetchSendGridDomainRecords("mail.example.com", { api_key: API_KEY });
 
     expect(result.supported).toBe(true);
     expect(result.records).toEqual([
@@ -57,7 +60,7 @@ describe("fetchSendGridDomainRecords", () => {
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.sendgrid.com/v3/whitelabel/domains");
-    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer SG.test");
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${API_KEY}`);
   });
 
   it("returns the SPF record SendGrid expects", async () => {
@@ -87,7 +90,7 @@ describe("fetchSendGridDomainRecords", () => {
       ),
     );
 
-    const result = await fetchSendGridDomainRecords("example.com", { api_key: "SG.test" });
+    const result = await fetchSendGridDomainRecords("example.com", { api_key: API_KEY });
 
     expect(result.records).toEqual([
       { type: "TXT", name: "example.com", value: "v=spf1 include:u7.wl.sendgrid.net -all" },
@@ -126,7 +129,7 @@ describe("fetchSendGridDomainRecords", () => {
       ),
     );
 
-    const result = await fetchSendGridDomainRecords("example.com", { api_key: "SG.test" });
+    const result = await fetchSendGridDomainRecords("example.com", { api_key: API_KEY });
 
     expect(result.records).toEqual([
       { type: "TXT", name: "mail.example.com", value: "v=spf1 ip4:192.168.1.1 -all" },
@@ -150,7 +153,7 @@ describe("fetchSendGridDomainRecords", () => {
       ),
     );
 
-    const result = await fetchSendGridDomainRecords("example.com", { api_key: "SG.test" });
+    const result = await fetchSendGridDomainRecords("example.com", { api_key: API_KEY });
 
     expect(result.records).toEqual([
       { type: "TXT", name: "s1._domainkey.example.com", value: "v=DKIM1" },
@@ -173,7 +176,7 @@ describe("fetchSendGridDomainRecords", () => {
       ),
     );
 
-    const result = await fetchSendGridDomainRecords("mail.example.com", { api_key: "SG.test" });
+    const result = await fetchSendGridDomainRecords("mail.example.com", { api_key: API_KEY });
 
     expect(result.records).toEqual([]);
     expect(result.instructions).toContain("Authenticate mail.example.com in SendGrid");
@@ -188,7 +191,7 @@ describe("fetchSendGridDomainRecords", () => {
   it("throws when the SendGrid API answers with an error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, false, 403)));
 
-    await expect(fetchSendGridDomainRecords("example.com", { api_key: "SG.test" })).rejects.toThrow(
+    await expect(fetchSendGridDomainRecords("example.com", { api_key: API_KEY })).rejects.toThrow(
       "SendGrid returned 403",
     );
   });

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { encryptCredentials, decryptCredentials } from "@/lib/provider-credentials";
 import { initEncryption } from "@/lib/encryption";
+import { fakeResendApiKey } from "../../helpers/fake-keys";
 
 const TEST_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -11,11 +12,11 @@ beforeAll(() => {
 
 describe("encryptCredentials / decryptCredentials", () => {
   it("round-trips a credentials object", async () => {
-    const credentials = { api_key: "re_secret_value", domain: "mg.example.com" };
+    const credentials = { api_key: fakeResendApiKey("credentials"), domain: "mg.example.com" };
     const blob = await encryptCredentials(credentials);
 
     expect(typeof blob).toBe("string");
-    expect(blob).not.toContain("re_secret_value");
+    expect(blob).not.toContain(credentials.api_key);
 
     await expect(decryptCredentials(blob)).resolves.toEqual(credentials);
   });

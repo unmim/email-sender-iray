@@ -62,6 +62,7 @@ import { getOrgPlanLimitsWithDb } from "@/lib/plan-limits";
 import { recurringPlanFailure } from "@/lib/recurring-limits";
 import type { PlanLimits } from "@/lib/plan-limits";
 import { emailMessages, emailSchedules, emailTemplates, organizations } from "@/lib/db/schema";
+import { fakeResendApiKey } from "../../helpers/fake-keys";
 
 type MessageRow = typeof emailMessages.$inferSelect;
 type ScheduleRow = typeof emailSchedules.$inferSelect;
@@ -249,7 +250,7 @@ beforeEach(() => {
   });
   mockedIsFromDomainRegistered.mockResolvedValue(true);
   mockedCheckSuppressions.mockResolvedValue([]);
-  mockedDecryptCredentials.mockResolvedValue({ api_key: "re_test" });
+  mockedDecryptCredentials.mockResolvedValue({ api_key: fakeResendApiKey("scheduled") });
   mockedGetAdapter.mockReturnValue({ slug: "resend" } as ReturnType<typeof getAdapter>);
   mockedResolveProviderById.mockResolvedValue({
     id: "ep_1",

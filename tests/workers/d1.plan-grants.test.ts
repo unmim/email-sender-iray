@@ -8,6 +8,7 @@ import { fetchActiveGrantForOrg, grantPlan, listGrants, revokePlanGrant } from "
 import { resolvePlanEntitlement } from "@/lib/plan-entitlement";
 import { getOrgPlanLimits, FREE_PLAN_LIMITS } from "@/lib/plan-limits";
 import { isUniqueConstraintViolation } from "@/actions/_lib/errors";
+import { fakePaddleApiKey } from "../helpers/fake-keys";
 
 let db: DrizzleD1Database<typeof schema>;
 
@@ -74,7 +75,7 @@ describe("Manual plan grants (real D1)", () => {
   beforeAll(async () => {
     db = getDb();
     const mutableEnv = env as unknown as Record<string, string | undefined>;
-    mutableEnv.PADDLE_API_KEY = "paddl_test_api_key";
+    mutableEnv.PADDLE_API_KEY = fakePaddleApiKey("plan-grants");
   });
 
   beforeEach(async () => {

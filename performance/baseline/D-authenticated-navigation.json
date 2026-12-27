@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "scenario": "D-authenticated-navigation",
+  "recordedAt": "2026-11-26T07:15:27.631Z",
+  "mode": "managed-prod",
+  "baseURL": "http://127.0.0.1:3311",
+  "metrics": {
+    "requests": 135,
+    "workerRequests": 28,
+    "documentRequests": 3,
+    "rscRequests": 11,
+    "actionRequests": 9,
+    "authRequests": 3,
+    "apiRequests": 0,
+    "assetRequests": 107,
+    "externalRequests": 0,
+    "fetchRequests": 2,
+    "failedRequests": 0,
+    "status4xx": 0,
+    "status5xx": 0,
+    "duplicates": 11,
+    "transferBytes": 476436,
+    "durationMs": 18316,
+    "domContentLoadedMs": 69.20000004768372,
+    "loadMs": 79.90000009536743,
+    "fcpMs": 100
+  },
+  "requestKeys": {
+    "GET /signup": 1,
+    "GET /login?_rsc": 2,
+    "POST /api/auth/sign-up/email": 1,
+    "GET /dashboard?_rsc": 3,
+    "GET /api/auth/get-session": 2,
+    "POST /dashboard": 2,
+    "GET /dashboard/email-messages?_rsc": 1,
+    "POST /dashboard/email-messages": 2,
+    "GET /dashboard/email-messages/compose?_rsc": 1,
+    "GET /pricing": 1,
+    "GET /contact?_rsc": 1,
+    "GET /signup?_rsc": 1,
+    "GET /docs?_rsc": 1,
+    "GET /dashboard": 2,
+    "GET /?_rsc": 1,
+    "GET /dashboard/usage": 1,
+    "POST /dashboard/usage": 5
+  },
+  "duplicateKeys": {
+    "GET /login?_rsc": 2,
+    "GET /dashboard?_rsc": 3,
+    "GET /api/auth/get-session": 2,
+    "POST /dashboard": 2,
+    "POST /dashboard/email-messages": 2,
+    "GET /dashboard": 2,
+    "POST /dashboard/usage": 5
+  },
+  "serverTiming": {},
+  "statusCounts": {
+    "200": 131,
+    "307": 4
+  }
+}

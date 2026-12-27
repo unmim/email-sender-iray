@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "scenario": "F-providers-page",
+  "recordedAt": "2026-11-26T07:15:54.564Z",
+  "mode": "managed-prod",
+  "baseURL": "http://127.0.0.1:3311",
+  "metrics": {
+    "requests": 124,
+    "workerRequests": 20,
+    "documentRequests": 3,
+    "rscRequests": 3,
+    "actionRequests": 10,
+    "authRequests": 4,
+    "apiRequests": 0,
+    "assetRequests": 104,
+    "externalRequests": 0,
+    "fetchRequests": 0,
+    "failedRequests": 0,
+    "status4xx": 0,
+    "status5xx": 0,
+    "duplicates": 9,
+    "transferBytes": 476436,
+    "durationMs": 15168,
+    "domContentLoadedMs": 64.59999990463257,
+    "loadMs": 77.29999995231628,
+    "fcpMs": 84
+  },
+  "requestKeys": {
+    "GET /login": 1,
+    "GET /signup?_rsc": 1,
+    "GET /contact?_rsc": 1,
+    "POST /api/auth/sign-in/email": 1,
+    "GET /dashboard?_rsc": 1,
+    "GET /api/auth/get-session": 3,
+    "POST /dashboard": 2,
+    "GET /dashboard/email-providers": 1,
+    "POST /dashboard/email-providers": 4,
+    "GET /dashboard/sending-domains": 1,
+    "POST /dashboard/sending-domains": 4
+  },
+  "duplicateKeys": {
+    "GET /api/auth/get-session": 3,
+    "POST /dashboard": 2,
+    "POST /dashboard/email-providers": 4,
+    "POST /dashboard/sending-domains": 4
+  },
+  "serverTiming": {},
+  "statusCounts": {
+    "200": 124
+  }
+}

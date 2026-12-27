@@ -1,0 +1,33 @@
+{
+  "server": {
+    "port": 3311,
+    "host": "127.0.0.1",
+    "startTimeoutMs": 120000,
+    "readinessPath": "/api/auth/ok",
+    "applyMigrations": true,
+    "d1DatabaseName": "esiray-db-dev"
+  },
+  "scenarios": {
+    "default": ["A", "B", "C", "D", "E", "F"],
+    "perScenarioTimeoutMs": 90000,
+    "settleMs": 3000
+  },
+  "thresholds": {
+    "workerRequests": {
+      "warnAbsolute": 2,
+      "warnPercent": 20,
+      "failAbsolute": 5,
+      "failPercent": 50
+    },
+    "requestKeyIncrease": "warn",
+    "newDuplicateKey": "warn",
+    "unexpected4xx": { "warn": 1, "fail": 3 },
+    "failedRequests": { "warn": 1, "fail": 3 },
+    "status5xx": "fail",
+    "durationPercentWarn": 30,
+    "durationAbsoluteFloorMs": 1000
+  },
+  "expectedStatuses": {
+    "C": { "401": 1 }
+  }
+}

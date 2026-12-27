@@ -1,0 +1,131 @@
+name: Performance audit
+
+# Runs the existing performance regression suite (`pnpm perf`) end to end on a
+# throwaway local database: the runner builds the app, applies the migrations
+# to a local D1 database, serves it with `wrangler dev` on 127.0.0.1 and drives
+# it with Playwright. No Worker, database, or secret from staging or production
+# is contacted, and no baseline is written.
+#
+#  - `pull_request` runs the bounded request profile (scenarios A-E) against the
+#    committed files in performance/baseline, for changes that can move the
+#    request profile. A documentation-only pull request costs nothing.
+#  - `workflow_dispatch` runs the same profile on demand.
+#
+# Re-recording a baseline stays owner-local (`pnpm perf:update-baseline`): a CI
+# run cannot commit, so writing baselines there would silently skip the very
+# comparison it is supposed to perform.
+#
+# Scenario F (the admin providers/sending-domains pages) stays owner-local. Its
+# committed baseline reflects the owner's own provider and domain rows, so a
+# throwaway admin would report data drift rather than a regression.
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - "src/app/**"
+      - "src/components/**"
+      - "src/actions/**"
+      - "src/lib/**"
+      - "performance/**"
+      - "drizzle/**"
+      - "wrangler.jsonc"
+      - "wrangler.jobs.jsonc"
+      - "tsconfig.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+  workflow_dispatch:
+
+concurrency:
+  group: perf-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    name: perf (request profile A-E)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+
+      # No repository secret is used or needed: the audit measures a throwaway
+      # local database, so dummy values are enough. The pull request's own code
+      # is what is measured - it never sees a real credential.
+      - name: Write the throwaway .env.local
+        run: |
+          cat > .env.local <<'EOF'
+          NEXT_PUBLIC_APP_URL=http://localhost:3000
+          BETTER_AUTH_SECRET=1111111111111111111111111111111111111111111111111111111111111111
+          BETTER_AUTH_URL=http://localhost:3000
+          ADMIN_EMAIL=perf-ci-admin@perf-test.local
+          ADMIN_PASSWORD=perf-ci-dummy-password
+          ADMIN_NAME=Perf CI Admin
+          MASTER_ENCRYPTION_KEY=0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
+          ALLOW_SEED=true
+          EOF
+
+      # The committed baselines are the comparison. Exit code 1 is a measured
+      # regression, 2 is a configuration or infrastructure failure; both fail
+      # the job, but the summary distinguishes them so the cause is obvious.
+      - name: Run the request-profile audit
+        run: |
+          set +e
+          pnpm perf --require-baseline --scenario=A,B,C,D,E
+          code=$?
+          set -e
+          case "$code" in
+            0) verdict="pass (review any warnings below)" ;;
+            1) verdict="regression detected" ;;
+            *) verdict="infrastructure or configuration failure" ;;
+          esac
+          {
+            echo "### Performance audit - scenarios A-E"
+            echo ""
+            echo "Exit code \`$code\`: $verdict"
+            echo ""
+            if [ -f performance/results/report.txt ]; then
+              echo "<details><summary>Request profile report</summary>"
+              echo ""
+              echo '```'
+              head -c 60000 performance/results/report.txt
+              echo ""
+              echo '```'
+              echo ""
+              echo "</details>"
+            else
+              echo "No report was produced: the run failed before measuring. See the job log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::pnpm perf exited with code $code ($verdict)"
+          fi
+          exit "$code"
+
+      - name: Upload performance results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results
+          path: performance/results/
+          retention-days: 7
+          if-no-files-found: warn

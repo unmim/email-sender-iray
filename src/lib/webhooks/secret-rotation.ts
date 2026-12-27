@@ -1,0 +1,1 @@
+export const WEBHOOK_SECRET_GRACE_HOURS = 24;

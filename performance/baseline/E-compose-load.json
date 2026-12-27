@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "scenario": "E-compose-load",
+  "recordedAt": "2026-11-26T07:15:39.329Z",
+  "mode": "managed-prod",
+  "baseURL": "http://127.0.0.1:3311",
+  "metrics": {
+    "requests": 93,
+    "workerRequests": 17,
+    "documentRequests": 2,
+    "rscRequests": 3,
+    "actionRequests": 9,
+    "authRequests": 3,
+    "apiRequests": 0,
+    "assetRequests": 76,
+    "externalRequests": 0,
+    "fetchRequests": 0,
+    "failedRequests": 0,
+    "status4xx": 0,
+    "status5xx": 0,
+    "duplicates": 8,
+    "transferBytes": 337136,
+    "durationMs": 11632,
+    "domContentLoadedMs": 77.30000019073486,
+    "loadMs": 98.40000009536743,
+    "fcpMs": 112
+  },
+  "requestKeys": {
+    "GET /signup": 1,
+    "GET /login?_rsc": 1,
+    "POST /api/auth/sign-up/email": 1,
+    "GET /dashboard?_rsc": 1,
+    "GET /api/auth/get-session": 2,
+    "POST /dashboard": 2,
+    "GET /dashboard/email-messages/compose": 1,
+    "POST /dashboard/email-messages/compose": 7,
+    "GET /dashboard/sending-domains?_rsc": 1
+  },
+  "duplicateKeys": {
+    "GET /api/auth/get-session": 2,
+    "POST /dashboard": 2,
+    "POST /dashboard/email-messages/compose": 7
+  },
+  "serverTiming": {},
+  "statusCounts": {
+    "200": 93
+  }
+}

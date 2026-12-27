@@ -1,0 +1,32 @@
+node_modules/
+dist/
+build/
+.next/
+.wrangler/
+.wrangler-state/
+coverage/
+test-results/
+playwright-report/
+reports/
+.stryker-tmp/
+pnpm-lock.yaml
+drizzle/
+
+# Markdown: prose is hand-authored; prettier's table/list rewrites
+# churn progress-tracking and docs diffs
+*.md
+
+# Committed known-good artifacts — never hand-format
+performance/baseline/
+performance/results/
+
+# Hand-tuned public API spec
+public/openapi.yaml
+
+# Wrangler configs are owner-controlled — never auto-formatted
+wrangler.jsonc
+wrangler.jobs.jsonc
+
+# Local databases / machine state
+*.db
+local.db

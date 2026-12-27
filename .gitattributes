@@ -1,0 +1,20 @@
+# LF is the enforced convention across editors (.editorconfig), Git and CI
+* text=auto eol=lf
+
+# Windows scripts that genuinely require CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binaries
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.zip binary
+*.db binary

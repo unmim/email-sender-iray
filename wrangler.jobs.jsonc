@@ -1,0 +1,129 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "esiray-jobs",
+  "main": "workers/jobs.ts",
+  "compatibility_date": "2024-12-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "esiray-db-dev",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "WEBHOOK_DELIVERY",
+        "queue": "esiray-webhook-delivery-dev"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "esiray-webhook-events-dev",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "retry_delay": 60,
+        "dead_letter_queue": "esiray-webhook-events-dlq-dev"
+      },
+      {
+        "queue": "esiray-webhook-delivery-dev",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "retry_delay": 300,
+        "dead_letter_queue": "esiray-webhook-delivery-dlq-dev"
+      }
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "triggers": {
+    "crons": ["0 3 1 * *", "30 4 * * *", "* * * * *"]
+  },
+  "env": {
+    "staging": {
+      "name": "esiray-jobs-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "esiray-db-staging",
+          "database_id": "f0320ffa-f909-499f-9e53-58186359c4e6",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "WEBHOOK_DELIVERY",
+            "queue": "esiray-webhook-delivery-staging"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "esiray-webhook-events-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5,
+            "max_retries": 3,
+            "retry_delay": 60,
+            "dead_letter_queue": "esiray-webhook-events-dlq-staging"
+          },
+          {
+            "queue": "esiray-webhook-delivery-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5,
+            "max_retries": 5,
+            "retry_delay": 300,
+            "dead_letter_queue": "esiray-webhook-delivery-dlq-staging"
+          }
+        ]
+      },
+      "ai": {
+        "binding": "AI"
+      }
+    },
+    "production": {
+      "name": "esiray-jobs",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "esiray-db",
+          "database_id": "7e1bb2fb-3806-4326-969a-0a5322f5ec93",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "WEBHOOK_DELIVERY",
+            "queue": "esiray-webhook-delivery"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "esiray-webhook-events",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5,
+            "max_retries": 3,
+            "retry_delay": 60,
+            "dead_letter_queue": "esiray-webhook-events-dlq"
+          },
+          {
+            "queue": "esiray-webhook-delivery",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5,
+            "max_retries": 5,
+            "retry_delay": 300,
+            "dead_letter_queue": "esiray-webhook-delivery-dlq"
+          }
+        ]
+      },
+      "ai": {
+        "binding": "AI"
+      }
+    }
+  }
+}

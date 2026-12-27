@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "scenario": "B-public-navigation",
+  "recordedAt": "2026-11-26T07:14:48.787Z",
+  "mode": "managed-prod",
+  "baseURL": "http://127.0.0.1:3311",
+  "metrics": {
+    "requests": 80,
+    "workerRequests": 11,
+    "documentRequests": 2,
+    "rscRequests": 9,
+    "actionRequests": 0,
+    "authRequests": 0,
+    "apiRequests": 0,
+    "assetRequests": 31,
+    "externalRequests": 38,
+    "fetchRequests": 0,
+    "failedRequests": 0,
+    "status4xx": 0,
+    "status5xx": 0,
+    "duplicates": 0,
+    "transferBytes": 258834,
+    "durationMs": 17531,
+    "domContentLoadedMs": 432.09999990463257,
+    "loadMs": 432.19999980926514,
+    "fcpMs": 3284
+  },
+  "requestKeys": {
+    "GET /": 1,
+    "GET /docs?_rsc": 1,
+    "GET /signup?_rsc": 1,
+    "GET /login?_rsc": 1,
+    "GET /contact?_rsc": 1,
+    "GET /pricing?_rsc": 1,
+    "GET /?_rsc": 1,
+    "GET /refund?_rsc": 1,
+    "GET /privacy?_rsc": 1,
+    "GET /terms?_rsc": 1,
+    "GET /docs": 1
+  },
+  "duplicateKeys": {},
+  "serverTiming": {},
+  "statusCounts": {
+    "200": 42
+  }
+}

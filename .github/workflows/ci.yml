@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths-ignore: ["**.md", "LICENSE", ".gitignore"]
+  push:
+    branches: [develop, staging, main]
+    paths-ignore: ["**.md", "LICENSE", ".gitignore"]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Format check (prettier)
+        run: pnpm run format:check
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run check
+
+      - name: OpenAPI contract validation
+        run: pnpm run openapi:validate
+
+      - name: Release preflight (repository checks only)
+        run: pnpm run preflight:ci
+
+      - name: Security audit (production dependencies)
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Unit tests
+        if: github.event_name == 'push'
+        run: pnpm run test:unit
+
+      - name: Workers and integration tests
+        if: github.event_name == 'pull_request'
+        run: pnpm run test:workers
+
+      - name: Unit tests with coverage gate 80/70/80/80
+        if: github.event_name == 'pull_request'
+        run: pnpm exec vitest run --coverage --config vitest.config.ts
+
+      - name: Build
+        if: github.event_name == 'pull_request'
+        run: pnpm run build

@@ -1,0 +1,181 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1788959934593,
+      "tag": "0000_low_terrax",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1789651179760,
+      "tag": "0001_cold_morgan_stark",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1789885581476,
+      "tag": "0002_plain_warbound",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1790346095823,
+      "tag": "0003_broken_black_bolt",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1790346735591,
+      "tag": "0004_oval_joystick",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1790668110070,
+      "tag": "0005_chief_mulholland_black",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1790682894065,
+      "tag": "0006_hash_invite_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1790694699201,
+      "tag": "0007_moist_dragon_lord",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1793101009520,
+      "tag": "0008_freezing_xavin",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1793262230654,
+      "tag": "0009_yellow_wild_child",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793271230586,
+      "tag": "0010_tearful_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1793695358262,
+      "tag": "0011_solemn_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1793696149949,
+      "tag": "0012_rate_limit_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1793778607779,
+      "tag": "0013_email_message_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1793882927125,
+      "tag": "0014_webhook_delivery_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1793952631853,
+      "tag": "0015_provider_cost_override",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1794220300051,
+      "tag": "0016_plan_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1794399210650,
+      "tag": "0017_ai_schedule_executions",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1794568019230,
+      "tag": "0018_ai_provider_models",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1794636912744,
+      "tag": "0019_profile_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1794661742968,
+      "tag": "0020_gray_wallop",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1794835657274,
+      "tag": "0021_classy_korvac",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1795525500973,
+      "tag": "0022_curious_nextwave",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1795525656545,
+      "tag": "0023_glorious_wraith",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1795525656546,
+      "tag": "0024_admin_session_fields",
+      "breakpoints": true
+    }
+  ]
+}
